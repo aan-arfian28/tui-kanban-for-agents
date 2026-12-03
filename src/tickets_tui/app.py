@@ -11,6 +11,32 @@ COLUMN_IDS = {status: f"col-{status}" for status in STATUSES}
 class TicketsTuiApp(App):
     BINDINGS = [("q", "quit", "Quit")]
 
+    CSS = """
+    #header-todo { color: blue; text-style: bold; }
+    #header-doing { color: yellow; text-style: bold; }
+    #header-blocked { color: red; text-style: bold; }
+    #header-done { color: green; text-style: bold; }
+
+    .card {
+        border: round white;
+        padding: 0 1;
+        margin: 0 0 1 0;
+    }
+
+    .placeholder {
+        color: grey;
+        text-style: italic dim;
+        padding: 0 1;
+    }
+
+    DetailPanel {
+        dock: bottom;
+        height: 10;
+        border: solid white;
+        padding: 0 1;
+    }
+    """
+
     selected_id: str | None = None
     _board: dict[str, list[Ticket]] | None = None
 
@@ -67,3 +93,7 @@ class TicketsTuiApp(App):
 
 def main() -> None:
     TicketsTuiApp().run()
+
+
+if __name__ == "__main__":
+    main()

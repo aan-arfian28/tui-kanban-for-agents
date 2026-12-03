@@ -5,6 +5,12 @@ A read-only, realtime kanban TUI for `.tickets/` boards created by the
 `.tickets/` folder and watch the board update live as tickets are created
 or move between `todo` / `doing` / `blocked` / `done`.
 
+The board is 4 columns (one per status), each ticket shown as a card
+`TKT-XXX [priority] Title`. Selecting a card opens a detail panel at the
+bottom with its description, acceptance criteria, dependencies, and log.
+The board re-checks `.tickets/` about once a second — no restart needed to
+see changes.
+
 ## Install
 
 From this directory:
