@@ -30,9 +30,28 @@ def test_parse_ticket_file_missing_deps(tmp_path):
     assert t.deps == []
 
 
+def test_parse_ticket_file_no_deps_line_at_all(tmp_path):
+    p = tmp_path / "TKT-012-nodeps.md"
+    p.write_text(
+        "---\nid: TKT-012\ntitle: No deps line\nstatus: todo\n"
+        "priority: low\ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] (define)\n\n## Log\n"
+    )
+    t = parse_ticket_file(p)
+    assert t.deps == []
+
+
 def test_parse_ticket_file_malformed_returns_none(tmp_path):
     p = tmp_path / "TKT-999-broken.md"
     p.write_text("not a ticket file at all")
+    assert parse_ticket_file(p) is None
+
+
+def test_parse_ticket_file_invalid_utf8_returns_none(tmp_path):
+    p = tmp_path / "TKT-998-badbytes.md"
+    p.write_bytes(b"---\nid: TKT-998\ntitle: Bad \xff\xfe bytes\nstatus: todo\n"
+                  b"priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+                  b"\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n")
     assert parse_ticket_file(p) is None
 
 
@@ -68,8 +87,20 @@ def test_load_board_groups_and_sorts(tmp_path):
 def test_load_board_skips_unknown_status(tmp_path):
     d = tmp_path / ".tickets"; d.mkdir()
     _write(d, "TKT-003-c.md", "weird", "high", "TKT-003")
+    _write(d, "TKT-006-f.md", "todo", "high", "TKT-006")
     board = load_board(d)
     assert all(t.id != "TKT-003" for tickets in board.values() for t in tickets)
+    assert [t.id for t in board["todo"]] == ["TKT-006"]
+
+
+def test_parse_ticket_file_missing_frontmatter_key_returns_none(tmp_path):
+    p = tmp_path / "TKT-997-nokey.md"
+    p.write_text(
+        "---\nid: TKT-997\nstatus: todo\n"  # no title
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+    assert parse_ticket_file(p) is None
 
 
 def test_load_board_skips_malformed_file(tmp_path):

@@ -1,6 +1,6 @@
 import pytest
 from tickets_tui.app import TicketsTuiApp
-from tickets_tui.widgets import DetailPanel
+from tickets_tui.widgets import DetailPanel, TicketCard
 
 
 @pytest.mark.asyncio
@@ -15,10 +15,44 @@ async def test_renders_tickets_into_columns(tmp_path, monkeypatch):
     app = TicketsTuiApp()
     async with app.run_test() as pilot:
         todo_col = app.query_one("#col-todo")
-        assert "TKT-001" in todo_col.renderable.plain if hasattr(todo_col, "renderable") else True
         # at least one TicketCard with this id is mounted under the todo column
         cards = todo_col.query("TicketCard")
         assert any(c.ticket.id == "TKT-001" for c in cards)
+
+
+@pytest.mark.asyncio
+async def test_card_shows_priority_tag_literally(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-001-a.md").write_text(
+        "---\nid: TKT-001\ntitle: Define scope\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        card = app.query_one("#col-todo TicketCard")
+        assert "[high]" in card.visual.plain
+
+
+@pytest.mark.asyncio
+async def test_bracketed_title_does_not_crash_app(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-001-a.md").write_text(
+        "---\nid: TKT-001\ntitle: Fix [/login] route\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\nUses list[int] and [/bold] in text.\n\n"
+        "## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        card = app.query_one("#col-todo TicketCard")
+        card.focus()
+        await pilot.press("enter")
+        assert app.selected_id == "TKT-001"
+        panel = app.query_one(DetailPanel)
+        assert "list[int]" in panel.visual.plain
 
 
 @pytest.mark.asyncio
@@ -27,10 +61,30 @@ async def test_empty_column_shows_placeholder(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     app = TicketsTuiApp()
     async with app.run_test() as pilot:
-        doing_col = app.query_one("#col-doing")
-        assert doing_col.query("TicketCard") == [] or len(doing_col.query("TicketCard")) == 0
-        placeholder = app.query_one("#col-doing Static.placeholder")
-        assert "empty" in placeholder.visual.plain.lower()
+        for status in ("todo", "doing", "blocked", "done"):
+            column = app.query_one(f"#col-{status}")
+            assert len(column.query("TicketCard")) == 0
+            placeholder = app.query_one(f"#col-{status} Static.placeholder")
+            assert "empty" in placeholder.visual.plain.lower()
+
+
+@pytest.mark.asyncio
+async def test_focused_card_looks_different_from_unfocused(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-001-a.md").write_text(
+        "---\nid: TKT-001\ntitle: A\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        card = app.query_one("#col-todo TicketCard")
+        background_before = card.get_visual_style().background
+        card.focus()
+        await pilot.pause()
+        background_after = card.get_visual_style().background
+        assert background_before != background_after
 
 
 @pytest.mark.asyncio
@@ -52,8 +106,33 @@ async def test_selecting_card_shows_detail(tmp_path, monkeypatch):
         panel = app.query_one(DetailPanel)
         text = panel.visual.plain
         assert "Hash passwords." in text
-        assert "Register works" in text
+        assert "[x] Register works" in text
         assert "TKT-002" in text
+
+
+@pytest.mark.asyncio
+async def test_detail_panel_scrolls_to_reach_content_taller_than_panel(tmp_path, monkeypatch):
+    log_lines = "\n".join(f"- entry {i}" for i in range(30))
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-001-a.md").write_text(
+        "---\nid: TKT-001\ntitle: Long ticket\nstatus: todo\n"
+        "priority: high\ndeps: TKT-002\ncreated: x\nupdated: x\n---\n"
+        "\n## Description\nSome text.\n\n## Acceptance criteria\n- [ ] x\n\n"
+        f"## Log\n{log_lines}\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        card = app.query_one("#col-todo TicketCard")
+        card.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        scroller = app.query_one("#detail-scroll")
+        # content (deps, log, 30 entries) is taller than the visible panel, so it must be scrollable
+        assert scroller.virtual_size.height > scroller.size.height
+        panel_text = app.query_one(DetailPanel).visual.plain
+        assert "Deps: TKT-002" in panel_text
+        assert "entry 29" in panel_text
 
 
 @pytest.mark.asyncio
@@ -70,16 +149,17 @@ async def test_ticket_created_after_mount_appears_on_poll(tmp_path, monkeypatch)
             "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
             "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
         )
-        app.poll_and_refresh()
+        await app.poll_and_refresh()
         await pilot.pause()
         cards = app.query_one("#col-todo").query("TicketCard")
         assert any(c.ticket.id == "TKT-001" for c in cards)
 
 
 @pytest.mark.asyncio
-async def test_selection_preserved_across_poll(tmp_path, monkeypatch):
+async def test_selection_and_focus_preserved_across_poll_that_changes_board(tmp_path, monkeypatch):
     d = tmp_path / ".tickets"; d.mkdir()
-    (d / "TKT-001-a.md").write_text(
+    t1 = d / "TKT-001-a.md"
+    t1.write_text(
         "---\nid: TKT-001\ntitle: New\nstatus: todo\n"
         "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
         "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
@@ -91,15 +171,27 @@ async def test_selection_preserved_across_poll(tmp_path, monkeypatch):
         card.focus()
         await pilot.press("enter")
         assert app.selected_id == "TKT-001"
-        app.poll_and_refresh()
+
+        # a second ticket appears, which changes the board and forces a re-render
+        (d / "TKT-002-b.md").write_text(
+            "---\nid: TKT-002\ntitle: Second\nstatus: todo\n"
+            "priority: low\ndeps: \ncreated: x\nupdated: x\n---\n"
+            "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+        )
+        await app.poll_and_refresh()
         await pilot.pause()
+
         assert app.selected_id == "TKT-001"
         panel = app.query_one(DetailPanel)
         assert "TKT-001" in panel.visual.plain
+        # the TKT-001 card (a fresh widget instance after remount) is still focused
+        focused = app.focused
+        assert isinstance(focused, TicketCard)
+        assert focused.ticket.id == "TKT-001"
 
 
 @pytest.mark.asyncio
-async def test_poll_skips_file_that_fails_to_parse(tmp_path, monkeypatch):
+async def test_poll_skips_file_that_fails_to_parse_then_picks_it_up_once_stable(tmp_path, monkeypatch):
     d = tmp_path / ".tickets"; d.mkdir()
     (d / "TKT-001-a.md").write_text(
         "---\nid: TKT-001\ntitle: New\nstatus: todo\n"
@@ -109,8 +201,40 @@ async def test_poll_skips_file_that_fails_to_parse(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     app = TicketsTuiApp()
     async with app.run_test() as pilot:
-        (d / "TKT-002-mid-write.md").write_text("garbage, not yet valid")
-        app.poll_and_refresh()  # must not raise
+        mid_write = d / "TKT-002-mid-write.md"
+        mid_write.write_text("garbage, not yet valid")  # simulates a partial write
+        await app.poll_and_refresh()  # must not raise
         await pilot.pause()
+        cards = app.query_one("#col-todo").query("TicketCard")
+        assert any(c.ticket.id == "TKT-001" for c in cards)
+        assert not any(c.ticket.id == "TKT-002" for c in cards)
+
+        # the write "finishes" — a later poll should pick it up
+        mid_write.write_text(
+            "---\nid: TKT-002\ntitle: Now valid\nstatus: todo\n"
+            "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+            "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+        )
+        await app.poll_and_refresh()
+        await pilot.pause()
+        cards = app.query_one("#col-todo").query("TicketCard")
+        assert any(c.ticket.id == "TKT-002" for c in cards)
+
+
+@pytest.mark.asyncio
+async def test_poll_skips_file_with_invalid_utf8_without_crashing(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-001-a.md").write_text(
+        "---\nid: TKT-001\ntitle: New\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        (d / "TKT-002-badbytes.md").write_bytes(b"---\nid: TKT-002\xff\xfe\n---\n")
+        await app.poll_and_refresh()  # must not raise
+        await pilot.pause()
+        assert app.is_running
         cards = app.query_one("#col-todo").query("TicketCard")
         assert any(c.ticket.id == "TKT-001" for c in cards)

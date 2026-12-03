@@ -40,10 +40,13 @@ first ticket appear.
 
 | Key | Action |
 |---|---|
-| Arrow keys | Move between cards within a column |
-| Tab / Shift+Tab | Move focus between columns |
-| Enter | Select a card and show its details |
+| Tab / Shift+Tab | Move focus to the next / previous card |
+| Enter | Select the focused card and show its details |
 | q | Quit |
+
+The detail panel at the bottom scrolls independently (mouse wheel or
+arrow keys, once it has focus) when a ticket's content is taller than
+the panel.
 
 tickets-tui is **read-only**: it never creates, edits, or deletes anything
 under `.tickets/`. To change a ticket's status, use the `tickets` skill's

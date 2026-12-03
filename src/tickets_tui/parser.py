@@ -71,7 +71,7 @@ def parse_ticket_file(path: Path) -> Ticket | None:
             acceptance_criteria=acceptance_criteria,
             log=log,
         )
-    except (OSError, KeyError):
+    except (OSError, KeyError, ValueError):
         return None
 
 

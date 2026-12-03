@@ -23,16 +23,24 @@ class TicketsTuiApp(App):
         margin: 0 0 1 0;
     }
 
+    .card:focus {
+        border: round $accent;
+        background: $accent 30%;
+    }
+
     .placeholder {
         color: grey;
         text-style: italic dim;
         padding: 0 1;
     }
 
-    DetailPanel {
+    #detail-scroll {
         dock: bottom;
         height: 10;
         border: solid white;
+    }
+
+    DetailPanel {
         padding: 0 1;
     }
     """
@@ -46,23 +54,26 @@ class TicketsTuiApp(App):
                 with Vertical():
                     yield Label(status.upper(), id=f"header-{status}")
                     yield VerticalScroll(id=COLUMN_IDS[status])
-        yield DetailPanel("Select a ticket to see details.")
+        with VerticalScroll(id="detail-scroll"):
+            yield DetailPanel("Select a ticket to see details.", markup=False)
 
-    def on_mount(self) -> None:
-        self.poll_and_refresh()
+    async def on_mount(self) -> None:
+        await self.poll_and_refresh()
         self.set_interval(1.0, self.poll_and_refresh)
 
     def on_ticket_selected(self, message: TicketSelected) -> None:
         self.selected_id = message.ticket.id
         self.query_one(DetailPanel).update_ticket(message.ticket)
 
-    def poll_and_refresh(self) -> None:
+    async def poll_and_refresh(self) -> None:
         tickets_dir = find_tickets_dir()
         board = load_board(tickets_dir)
         if board == self._board:
             return
         self._board = board
-        self.render_board(board, empty_message="waiting for .tickets/..." if tickets_dir is None else "(empty)")
+        await self.render_board(
+            board, empty_message="waiting for .tickets/..." if tickets_dir is None else "(empty)"
+        )
 
         if self.selected_id is not None:
             selected_ticket = next(
@@ -76,19 +87,19 @@ class TicketsTuiApp(App):
                         card.focus()
                         break
 
-    def render_board(self, board: dict[str, list[Ticket]], empty_message: str = "(empty)") -> None:
+    async def render_board(self, board: dict[str, list[Ticket]], empty_message: str = "(empty)") -> None:
         for status in STATUSES:
             column = self.query_one(f"#{COLUMN_IDS[status]}")
-            column.remove_children()
+            await column.remove_children()
             tickets = board[status]
             self.query_one(f"#header-{status}", Label).update(
                 f"{status.upper()} ({len(tickets)})"
             )
             if not tickets:
-                column.mount(Static(empty_message, classes="placeholder"))
+                await column.mount(Static(empty_message, classes="placeholder"))
             else:
                 for ticket in tickets:
-                    column.mount(TicketCard(ticket))
+                    await column.mount(TicketCard(ticket))
 
 
 def main() -> None:

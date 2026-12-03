@@ -15,7 +15,11 @@ class TicketCard(Static):
 
     def __init__(self, ticket: Ticket) -> None:
         self.ticket = ticket
-        super().__init__(f"{ticket.id} [{ticket.priority}]\n{ticket.title}", classes="card")
+        super().__init__(
+            f"{ticket.id} [{ticket.priority}]\n{ticket.title}",
+            classes="card",
+            markup=False,
+        )
 
     def on_key(self, event) -> None:
         if event.key == "enter":
