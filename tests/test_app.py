@@ -1,5 +1,6 @@
 import pytest
 from tickets_tui.app import TicketsTuiApp
+from tickets_tui.widgets import DetailPanel
 
 
 @pytest.mark.asyncio
@@ -30,3 +31,26 @@ async def test_empty_column_shows_placeholder(tmp_path, monkeypatch):
         assert doing_col.query("TicketCard") == [] or len(doing_col.query("TicketCard")) == 0
         placeholder = app.query_one("#col-doing Static.placeholder")
         assert "empty" in placeholder.visual.plain.lower()
+
+
+@pytest.mark.asyncio
+async def test_selecting_card_shows_detail(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-003-auth.md").write_text(
+        "---\nid: TKT-003\ntitle: Implement auth\nstatus: todo\n"
+        "priority: high\ndeps: TKT-002\ncreated: x\nupdated: x\n---\n"
+        "\n## Description\nHash passwords.\n\n## Acceptance criteria\n"
+        "- [x] Register works\n\n## Log\n- note one\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        card = app.query_one("#col-todo TicketCard")
+        card.focus()
+        await pilot.press("enter")
+        assert app.selected_id == "TKT-003"
+        panel = app.query_one(DetailPanel)
+        text = panel.visual.plain
+        assert "Hash passwords." in text
+        assert "Register works" in text
+        assert "TKT-002" in text
