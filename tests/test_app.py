@@ -54,3 +54,63 @@ async def test_selecting_card_shows_detail(tmp_path, monkeypatch):
         assert "Hash passwords." in text
         assert "Register works" in text
         assert "TKT-002" in text
+
+
+@pytest.mark.asyncio
+async def test_ticket_created_after_mount_appears_on_poll(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # no .tickets/ yet
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        placeholder = app.query_one("#col-todo Static.placeholder")
+        text = placeholder.visual.plain.lower()
+        assert "empty" in text or "waiting" in text
+        d = tmp_path / ".tickets"; d.mkdir()
+        (d / "TKT-001-a.md").write_text(
+            "---\nid: TKT-001\ntitle: New\nstatus: todo\n"
+            "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+            "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+        )
+        app.poll_and_refresh()
+        await pilot.pause()
+        cards = app.query_one("#col-todo").query("TicketCard")
+        assert any(c.ticket.id == "TKT-001" for c in cards)
+
+
+@pytest.mark.asyncio
+async def test_selection_preserved_across_poll(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-001-a.md").write_text(
+        "---\nid: TKT-001\ntitle: New\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        card = app.query_one("#col-todo TicketCard")
+        card.focus()
+        await pilot.press("enter")
+        assert app.selected_id == "TKT-001"
+        app.poll_and_refresh()
+        await pilot.pause()
+        assert app.selected_id == "TKT-001"
+        panel = app.query_one(DetailPanel)
+        assert "TKT-001" in panel.visual.plain
+
+
+@pytest.mark.asyncio
+async def test_poll_skips_file_that_fails_to_parse(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-001-a.md").write_text(
+        "---\nid: TKT-001\ntitle: New\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        (d / "TKT-002-mid-write.md").write_text("garbage, not yet valid")
+        app.poll_and_refresh()  # must not raise
+        await pilot.pause()
+        cards = app.query_one("#col-todo").query("TicketCard")
+        assert any(c.ticket.id == "TKT-001" for c in cards)

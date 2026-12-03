@@ -12,6 +12,7 @@ class TicketsTuiApp(App):
     BINDINGS = [("q", "quit", "Quit")]
 
     selected_id: str | None = None
+    _board: dict[str, list[Ticket]] | None = None
 
     def compose(self) -> ComposeResult:
         with Horizontal():
@@ -22,13 +23,34 @@ class TicketsTuiApp(App):
         yield DetailPanel("Select a ticket to see details.")
 
     def on_mount(self) -> None:
-        self.render_board(load_board(find_tickets_dir()))
+        self.poll_and_refresh()
+        self.set_interval(1.0, self.poll_and_refresh)
 
     def on_ticket_selected(self, message: TicketSelected) -> None:
         self.selected_id = message.ticket.id
         self.query_one(DetailPanel).update_ticket(message.ticket)
 
-    def render_board(self, board: dict[str, list[Ticket]]) -> None:
+    def poll_and_refresh(self) -> None:
+        tickets_dir = find_tickets_dir()
+        board = load_board(tickets_dir)
+        if board == self._board:
+            return
+        self._board = board
+        self.render_board(board, empty_message="waiting for .tickets/..." if tickets_dir is None else "(empty)")
+
+        if self.selected_id is not None:
+            selected_ticket = next(
+                (t for tickets in board.values() for t in tickets if t.id == self.selected_id),
+                None,
+            )
+            if selected_ticket is not None:
+                self.query_one(DetailPanel).update_ticket(selected_ticket)
+                for card in self.query(TicketCard):
+                    if card.ticket.id == self.selected_id:
+                        card.focus()
+                        break
+
+    def render_board(self, board: dict[str, list[Ticket]], empty_message: str = "(empty)") -> None:
         for status in STATUSES:
             column = self.query_one(f"#{COLUMN_IDS[status]}")
             column.remove_children()
@@ -37,7 +59,7 @@ class TicketsTuiApp(App):
                 f"{status.upper()} ({len(tickets)})"
             )
             if not tickets:
-                column.mount(Static("(empty)", classes="placeholder"))
+                column.mount(Static(empty_message, classes="placeholder"))
             else:
                 for ticket in tickets:
                     column.mount(TicketCard(ticket))
