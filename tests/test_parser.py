@@ -1,0 +1,85 @@
+from tickets_tui.parser import find_tickets_dir, load_board, parse_ticket_file
+
+
+def test_parse_ticket_file_full(tmp_path):
+    p = tmp_path / "TKT-003-auth.md"
+    p.write_text(
+        "---\nid: TKT-003\ntitle: Implement auth\nstatus: doing\n"
+        "priority: high\ndeps: TKT-001,TKT-002\n"
+        "created: 2026-11-15 16:40\nupdated: 2026-11-15 16:40\n---\n"
+        "\n## Description\nHash passwords.\n\n## Acceptance criteria\n"
+        "- [x] Register works\n- [ ] Logout works\n\n## Log\n"
+        "- 2026-11-15 16:40 started\n"
+    )
+    t = parse_ticket_file(p)
+    assert t.id == "TKT-003"
+    assert t.status == "doing"
+    assert t.deps == ["TKT-001", "TKT-002"]
+    assert t.acceptance_criteria == [("Register works", True), ("Logout works", False)]
+    assert t.log == ["2026-11-15 16:40 started"]
+
+
+def test_parse_ticket_file_missing_deps(tmp_path):
+    p = tmp_path / "TKT-011-search.md"
+    p.write_text(
+        "---\nid: TKT-011\ntitle: Add search\nstatus: todo\n"
+        "priority: low\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] (define)\n\n## Log\n"
+    )
+    t = parse_ticket_file(p)
+    assert t.deps == []
+
+
+def test_parse_ticket_file_malformed_returns_none(tmp_path):
+    p = tmp_path / "TKT-999-broken.md"
+    p.write_text("not a ticket file at all")
+    assert parse_ticket_file(p) is None
+
+
+def test_find_tickets_dir_present(tmp_path, monkeypatch):
+    (tmp_path / ".tickets").mkdir()
+    monkeypatch.chdir(tmp_path)
+    assert find_tickets_dir() == tmp_path / ".tickets"
+
+
+def test_find_tickets_dir_absent(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert find_tickets_dir() is None
+
+
+def _write(tmp_path, name, status, priority, tid):
+    (tmp_path / name).write_text(
+        f"---\nid: {tid}\ntitle: T\nstatus: {status}\n"
+        f"priority: {priority}\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+
+
+def test_load_board_groups_and_sorts(tmp_path):
+    d = tmp_path / ".tickets"; d.mkdir()
+    _write(d, "TKT-001-a.md", "todo", "low", "TKT-001")
+    _write(d, "TKT-002-b.md", "todo", "high", "TKT-002")
+    board = load_board(d)
+    assert list(board.keys()) == ["todo", "doing", "blocked", "done"]
+    assert [t.id for t in board["todo"]] == ["TKT-002", "TKT-001"]  # high before low
+    assert board["doing"] == [] and board["blocked"] == [] and board["done"] == []
+
+
+def test_load_board_skips_unknown_status(tmp_path):
+    d = tmp_path / ".tickets"; d.mkdir()
+    _write(d, "TKT-003-c.md", "weird", "high", "TKT-003")
+    board = load_board(d)
+    assert all(t.id != "TKT-003" for tickets in board.values() for t in tickets)
+
+
+def test_load_board_skips_malformed_file(tmp_path):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-004-broken.md").write_text("garbage")
+    _write(d, "TKT-005-e.md", "todo", "high", "TKT-005")
+    board = load_board(d)
+    assert [t.id for t in board["todo"]] == ["TKT-005"]
+
+
+def test_load_board_none_dir_returns_empty_columns():
+    board = load_board(None)
+    assert board == {"todo": [], "doing": [], "blocked": [], "done": []}
