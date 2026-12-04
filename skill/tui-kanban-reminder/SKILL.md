@@ -41,7 +41,19 @@ where editing a ticket file by hand instead of through `tickets.py` is
 expected; don't use it for anything else (status changes, logs, etc. —
 those still go through `tickets.py`).
 
-Section format:
+The heading itself is always written exactly as `## Ringkasan spec &
+plan`, in every conversation, no matter what language the user is
+using — the same way `## Description`, `## Acceptance criteria`, and
+`## Log` stay fixed regardless of a ticket's own language.
+`tickets-tui` finds the section by this exact heading text, so it never
+changes.
+
+Everything *inside* the section — the spec-source label, the bullets,
+and the plan line — is written in whatever language the user is using
+in this conversation. Don't default to Indonesian, or to any other
+fixed language, for that content; match the prompter.
+
+Section format, Indonesian prompter:
 
 ```markdown
 ## Ringkasan spec & plan
@@ -57,10 +69,31 @@ Tidak termasuk dalam `<path to the plan file>`; belum ada rencana kerja sendiri.
 Belum ada dokumen plan untuk pekerjaan ini.
 ```
 
-Omit the `**Sumber spec:**` line entirely if no spec file applies to this
+Same structure, English prompter:
+
+```markdown
+## Ringkasan spec & plan
+
+**Spec source:** `<path to the spec file>`, section "<the relevant section's heading>"
+
+- <point from the spec relevant to this ticket>
+- <another relevant point — only as many as are needed>
+
+**Plan:** <exactly one of:>
+part of `<path to the plan file>`, <which task/step>
+Not covered by `<path to the plan file>`; no work plan of its own yet.
+No plan document exists for this work yet.
+```
+
+For a prompter in a different language, write those same lines
+(spec-source label, bullets, plan line) in that language instead —
+these two are examples of the pattern, not the only two languages it
+applies to.
+
+Omit the spec-source line entirely if no spec file applies to this
 ticket (only a plan does) — never write it with an empty or made-up
-path. Pick the `**Plan:**` line that matches what actually exists: a
-plan file that covers this ticket, a plan file that exists but doesn't
+path. Pick the plan line that matches what actually exists: a plan
+file that covers this ticket, a plan file that exists but doesn't
 cover it, or no plan file in the project at all — never invent a path
 to fit a template that doesn't apply.
 
