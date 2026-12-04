@@ -1,6 +1,6 @@
 ---
 name: tui-kanban-reminder
-description: Use when a ticket in a project's .tickets/ board (managed by the "tickets" skill) was just created, listed, started, blocked, or marked done in this session, or when the ticket work at hand has an associated plan or spec file (docs/superpowers/plans/*.md, docs/superpowers/specs/*.md, or any *plan*.md / *spec*.md near the tickets). Covers mentioning the tickets-tui live board viewer once per session and summarizing a relevant plan/spec before reporting on tickets.
+description: Use when a ticket in a project's .tickets/ board (managed by the "tickets" skill) was just created, listed, started, blocked, or marked done in this session, or when a ticket lacks a "## Ringkasan spec & plan" section and the ticket's work has an associated plan or spec file (docs/superpowers/plans/*.md, docs/superpowers/specs/*.md, or any *plan*.md / *spec*.md near the tickets). Covers mentioning the tickets-tui live board viewer once per session and writing a spec/plan summary section into the ticket file so tickets-tui can display it.
 ---
 
 # TUI Kanban Reminder
@@ -22,20 +22,54 @@ After that first mention in the conversation, stop mentioning it. Every
 later ticket operation in the same session gets no reminder — the user
 has already heard it once.
 
-## 2. Ticket work has a plan/spec file → summarize it first
+## 2. Ticket lacks a spec/plan summary, and one applies → write it into the ticket
 
-Before reporting on tickets (listing the board, picking the next one,
-starting work on one), check whether the project has a plan or spec
-document tied to that work: `docs/superpowers/plans/*.md`,
-`docs/superpowers/specs/*.md`, or any other `*plan*.md` / `*spec*.md`
-near the tickets. If one exists and is relevant to the ticket(s) at
-hand, give a short summary (2-4 sentences: what it's building, the
-chosen approach, anything the ticket work should stay consistent with)
-before or alongside the ticket report, so the user has context without
-opening the file.
+When creating, starting, or otherwise working on a ticket whose file does
+not yet have a `## Ringkasan spec & plan` section, check whether that
+ticket's work has an associated plan or spec document:
+`docs/superpowers/plans/*.md`, `docs/superpowers/specs/*.md`, or any
+other `*plan*.md` / `*spec*.md` near the tickets. If one exists and is
+relevant, add the section to the ticket's file, between
+`## Acceptance criteria` and `## Log`. `tickets-tui` reads this section
+and shows it in the ticket's detail panel, so it needs to live in the
+file, not just in chat.
 
-If no such file exists for the current work, say nothing about it —
-don't mention that one is missing.
+The `tickets` skill's own commands (`new`, `note`, etc.) have no option
+for inserting this section — add it with a direct text edit to the
+ticket file right after creating or starting it. This is the one case
+where editing a ticket file by hand instead of through `tickets.py` is
+expected; don't use it for anything else (status changes, logs, etc. —
+those still go through `tickets.py`).
+
+Section format:
+
+```markdown
+## Ringkasan spec & plan
+
+**Sumber spec:** `<path to the spec file>`, bagian "<the relevant section's heading>"
+
+- <point from the spec relevant to this ticket>
+- <another relevant point — only as many as are needed>
+
+**Plan:** <exactly one of:>
+part of `<path to the plan file>`, <which task/step>
+Tidak termasuk dalam `<path to the plan file>`; belum ada rencana kerja sendiri.
+Belum ada dokumen plan untuk pekerjaan ini.
+```
+
+Omit the `**Sumber spec:**` line entirely if no spec file applies to this
+ticket (only a plan does) — never write it with an empty or made-up
+path. Pick the `**Plan:**` line that matches what actually exists: a
+plan file that covers this ticket, a plan file that exists but doesn't
+cover it, or no plan file in the project at all — never invent a path
+to fit a template that doesn't apply.
+
+Keep it short enough to read at a glance in the TUI's detail panel —
+a one-line spec source, a few bullets, one line on the plan.
+
+If the ticket already has this section, or no relevant plan/spec file
+exists for its work, do nothing — don't add an empty section, and don't
+mention that one is missing.
 
 ## Quick reference
 
@@ -43,5 +77,6 @@ don't mention that one is missing.
 |---|---|
 | First `.tickets/` operation this session | Mention `tickets-tui` once |
 | Any later `.tickets/` operation, same session | No reminder |
-| A plan/spec file exists for the ticket work | Summarize it briefly first |
-| No plan/spec file for the ticket work | Say nothing about it |
+| Ticket lacks the section, a plan/spec file applies | Write `## Ringkasan spec & plan` into the ticket file |
+| Ticket already has the section | Leave it alone |
+| No plan/spec file applies to the ticket's work | Do nothing, don't mention its absence |
