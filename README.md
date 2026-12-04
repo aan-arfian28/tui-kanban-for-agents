@@ -14,6 +14,26 @@ Two small pieces that go together for watching AI-agent ticket boards:
 Neither piece manages tickets itself — both assume something else (such
 as the `tickets` skill) is already creating and updating `.tickets/`.
 
+### Using this with a coding agent (Claude Code, Codex, etc.)
+
+Clone this repo, then have the agent install the two pieces:
+
+1. `tickets-tui` — install into the local Python environment (see
+   [Install](#install) below). It's a plain console script, not a
+   skill, so it works the same regardless of which coding agent (or
+   none at all) you're using.
+2. `tui-kanban-reminder` — copy or symlink `skill/tui-kanban-reminder/`
+   into the agent's skills directory. This differs by runtime: Claude
+   Code uses `~/.claude/skills/`; Codex, Gemini CLI, and Copilot CLI
+   use the shared `~/.agents/skills/` instead. Ask the agent which one
+   it reads from if you're not sure.
+
+`tui-kanban-reminder` is a companion to the separate `tickets` skill
+(the one that actually creates and updates `.tickets/`) — it is **not**
+bundled in this repo and must already be installed for the reminder
+skill to have anything to act on. Without it, `tickets-tui` still works
+on its own against any `.tickets/` board in the right file format.
+
 ## tickets-tui
 
 Run it from any project directory that has a `.tickets/` folder and
@@ -114,10 +134,17 @@ root works with `tickets-tui`.
 
 A Claude Code skill at [`skill/tui-kanban-reminder/`](skill/tui-kanban-reminder/).
 Install it by copying or symlinking that folder into your skills
-directory:
+directory. For Claude Code:
 
 ```bash
 ln -s "$(pwd)/skill/tui-kanban-reminder" ~/.claude/skills/tui-kanban-reminder
+```
+
+For Codex, Gemini CLI, or Copilot CLI, use the shared skills directory
+instead:
+
+```bash
+ln -s "$(pwd)/skill/tui-kanban-reminder" ~/.agents/skills/tui-kanban-reminder
 ```
 
 It adds two behaviors around ticket work in a session:
