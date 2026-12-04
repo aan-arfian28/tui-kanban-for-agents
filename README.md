@@ -185,9 +185,9 @@ python3 -m venv .venv
 .venv/bin/pytest -v
 ```
 
-The design doc and implementation plan this project was built from are
-in [`docs/superpowers/specs/`](docs/superpowers/specs/) and
-[`docs/superpowers/plans/`](docs/superpowers/plans/).
+The design doc and implementation plan this project was built from
+exist locally in `docs/superpowers/` but aren't part of this published
+repo (git-ignored, same reasoning as `tests/` above).
 
 ## License
 
