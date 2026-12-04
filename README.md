@@ -1,19 +1,33 @@
-# tickets-tui
+# tui-kanban-for-agents
 
-A read-only, realtime kanban TUI for `.tickets/` boards created by the
-`tickets` Claude Code skill. Run it from any project directory that has a
-`.tickets/` folder and watch the board update live as tickets are created
-or move between `todo` / `doing` / `blocked` / `done`.
+Two small pieces that go together for watching AI-agent ticket boards:
+
+- **`tickets-tui`** — a read-only, realtime kanban TUI for `.tickets/`
+  boards (the file-based ticket format used by Claude Code's `tickets`
+  skill, among others).
+- **`tui-kanban-reminder`** — a companion Claude Code skill that reminds
+  the user, once per session, that they can watch the board live with
+  `tickets-tui`, and that summarizes a project's plan/spec file before
+  reporting on ticket work.
+
+Neither piece manages tickets itself — both assume something else (such
+as the `tickets` skill) is already creating and updating `.tickets/`.
+
+## tickets-tui
+
+Run it from any project directory that has a `.tickets/` folder and
+watch the board update live as tickets are created or move between
+`todo` / `doing` / `blocked` / `done`.
 
 The board is 4 columns (one per status), each ticket shown as a card
 `TKT-XXX [priority] Title`. Selecting a card opens a detail panel at the
 bottom with its description, acceptance criteria, dependencies, and log.
-The board re-checks `.tickets/` about once a second — no restart needed to
-see changes.
+The board re-checks `.tickets/` about once a second — no restart needed
+to see changes.
 
-## Install
+### Install
 
-From this directory:
+From this repo:
 
 ```bash
 pipx install .
@@ -25,18 +39,18 @@ or, for an editable/dev install:
 pip install --user -e .
 ```
 
-## Usage
+### Usage
 
 ```bash
 cd /path/to/some-project   # a directory with a .tickets/ folder
 tickets-tui
 ```
 
-If `.tickets/` doesn't exist yet in the current directory, the board opens
-empty and waits — it starts showing tickets as soon as the folder and its
-first ticket appear.
+If `.tickets/` doesn't exist yet in the current directory, the board
+opens empty and waits — it starts showing tickets as soon as the folder
+and its first ticket appear.
 
-## Keybindings
+### Keybindings
 
 | Key | Action |
 |---|---|
@@ -48,6 +62,74 @@ The detail panel at the bottom scrolls independently (mouse wheel or
 arrow keys, once it has focus) when a ticket's content is taller than
 the panel.
 
-tickets-tui is **read-only**: it never creates, edits, or deletes anything
-under `.tickets/`. To change a ticket's status, use the `tickets` skill's
-own `tickets.py` script.
+`tickets-tui` is **read-only**: it never creates, edits, or deletes
+anything under `.tickets/`.
+
+### Ticket file format it reads
+
+Each ticket is a markdown file `.tickets/TKT-NNN-slug.md`:
+
+```markdown
+---
+id: TKT-003
+title: Implement authentication
+status: doing
+priority: high
+deps: TKT-001,TKT-002
+created: 2026-11-15 16:40
+updated: 2026-11-15 16:40
+---
+
+## Description
+Password hashing, session or JWT, email uniqueness.
+
+## Acceptance criteria
+- [x] User can register, log in, log out
+- [ ] Passwords stored hashed
+
+## Log
+- 2026-11-15 16:40 started
+```
+
+`status` must be one of `todo`, `doing`, `blocked`, `done`; `priority`
+one of `high`, `med`, `low`. Any tool that writes files in this format
+under `.tickets/` in the project root works with `tickets-tui`.
+
+## tui-kanban-reminder (skill)
+
+A Claude Code skill at [`skill/tui-kanban-reminder/`](skill/tui-kanban-reminder/).
+Install it by copying or symlinking that folder into your skills
+directory:
+
+```bash
+ln -s "$(pwd)/skill/tui-kanban-reminder" ~/.claude/skills/tui-kanban-reminder
+```
+
+It adds two behaviors around ticket work in a session:
+
+1. The first time a ticket is created, listed, started, blocked, or
+   closed in a session, it has Claude mention `tickets-tui` once — not
+   on every later ticket operation in the same session.
+2. When the ticket work at hand has an associated plan or spec file
+   (`docs/superpowers/plans/*.md`, `docs/superpowers/specs/*.md`, or any
+   `*plan*.md` / `*spec*.md` nearby), it has Claude give a short summary
+   of that file before reporting on the tickets.
+
+See [`skill/tui-kanban-reminder/SKILL.md`](skill/tui-kanban-reminder/SKILL.md)
+for the exact instructions.
+
+## Development
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest -v
+```
+
+The design doc and implementation plan this project was built from are
+in [`docs/superpowers/specs/`](docs/superpowers/specs/) and
+[`docs/superpowers/plans/`](docs/superpowers/plans/).
+
+## License
+
+MIT — see [LICENSE](LICENSE).
