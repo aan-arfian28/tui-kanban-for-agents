@@ -16,17 +16,23 @@ as the `tickets` skill) is already creating and updating `.tickets/`.
 
 ### Using this with a coding agent (Claude Code, Codex, etc.)
 
-Clone this repo, then have the agent install the two pieces:
+Clone this repo, then just ask your coding agent to set up both
+pieces, in chat, with a prompt like:
 
-1. `tickets-tui` — install into the local Python environment (see
-   [Install](#install) below). It's a plain console script, not a
-   skill, so it works the same regardless of which coding agent (or
-   none at all) you're using.
-2. `tui-kanban-reminder` — copy or symlink `skill/tui-kanban-reminder/`
-   into the agent's skills directory. This differs by runtime: Claude
-   Code uses `~/.claude/skills/`; Codex, Gemini CLI, and Copilot CLI
-   use the shared `~/.agents/skills/` instead. Ask the agent which one
-   it reads from if you're not sure.
+> In this repo, install `tickets-tui` into my local Python environment
+> (e.g. `pipx install -e .`, following the Install section of its
+> README), then copy or symlink `skill/tui-kanban-reminder/` into your
+> own skills directory (Claude Code: `~/.claude/skills/`; Codex,
+> Gemini CLI, Copilot CLI: the shared `~/.agents/skills/`). Confirm
+> both are installed when done.
+
+Or do it by hand: `tickets-tui` installs into the local Python
+environment (see [Install](#install) below) — it's a plain console
+script, not a skill, so it works the same regardless of which coding
+agent (or none at all) you're using. `tui-kanban-reminder` is copied or
+symlinked into the agent's skills directory, which differs by runtime
+as above (see [its own section](#tui-kanban-reminder-skill) for the
+exact command).
 
 `tui-kanban-reminder` is a companion to the separate `tickets` skill
 (the one that actually creates and updates `.tickets/`) — it is **not**
@@ -147,11 +153,8 @@ instead:
 ln -s "$(pwd)/skill/tui-kanban-reminder" ~/.agents/skills/tui-kanban-reminder
 ```
 
-Or, instead of running the command yourself, you can just ask your
-coding agent to do it, in chat, with a prompt like:
-
-> Copy or symlink the `skill/tui-kanban-reminder/` folder from this
-> repo into your skills directory, then confirm it's installed.
+(Or just ask your coding agent to do this for you — see the chat
+prompt in [the section above](#using-this-with-a-coding-agent-claude-code-codex-etc).)
 
 It adds two behaviors around ticket work in a session:
 
