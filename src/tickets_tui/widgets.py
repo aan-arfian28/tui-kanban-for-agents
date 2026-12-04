@@ -37,7 +37,7 @@ class DetailPanel(Static):
             lines.append(f"[{'x' if checked else ' '}] {text}")
         if ticket.spec_plan_summary:
             lines.append("")
-            lines.append("Ringkasan spec & plan:")
+            lines.append(f"{ticket.spec_plan_heading}:")
             lines.append(ticket.spec_plan_summary)
         lines.append("")
         lines.append(f"Deps: {', '.join(ticket.deps)}")

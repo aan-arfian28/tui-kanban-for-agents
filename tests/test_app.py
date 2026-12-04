@@ -155,6 +155,33 @@ async def test_detail_panel_has_no_spec_plan_heading_when_section_absent(tmp_pat
 
 
 @pytest.mark.asyncio
+async def test_detail_panel_shows_spec_plan_heading_in_its_own_language(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-020-rate-limit.md").write_text(
+        "---\nid: TKT-020\ntitle: Add rate limiting\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\nLimit login attempts.\n\n"
+        "## Acceptance criteria\n- [ ] 5 attempts per minute per IP\n\n"
+        "## Spec & Plan Summary\n\n"
+        "**Spec source:** `docs/superpowers/specs/2026-01-01-auth-hardening.md`\n\n"
+        "- Sliding window, 5 per minute per IP.\n\n"
+        "**Plan:** No plan document exists for this work yet.\n\n"
+        "## Log\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        card = app.query_one("#col-todo TicketCard")
+        card.focus()
+        await pilot.press("enter")
+        text = app.query_one(DetailPanel).visual.plain
+        assert "Spec & Plan Summary:" in text
+        assert "Spec source" in text
+        assert "Sliding window" in text
+        assert "Ringkasan spec & plan" not in text
+
+
+@pytest.mark.asyncio
 async def test_detail_panel_scrolls_to_reach_content_taller_than_panel(tmp_path, monkeypatch):
     log_lines = "\n".join(f"- entry {i}" for i in range(30))
     d = tmp_path / ".tickets"; d.mkdir()

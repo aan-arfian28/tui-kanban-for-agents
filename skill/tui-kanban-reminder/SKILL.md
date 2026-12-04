@@ -1,6 +1,6 @@
 ---
 name: tui-kanban-reminder
-description: Use when a ticket in a project's .tickets/ board (managed by the "tickets" skill) was just created, listed, started, blocked, or marked done in this session, or when a ticket lacks a "## Ringkasan spec & plan" section and the ticket's work has an associated plan or spec file (docs/superpowers/plans/*.md, docs/superpowers/specs/*.md, or any *plan*.md / *spec*.md near the tickets). Covers mentioning the tickets-tui live board viewer once per session and writing a spec/plan summary section into the ticket file so tickets-tui can display it.
+description: Use when a ticket in a project's .tickets/ board (managed by the "tickets" skill) was just created, listed, started, blocked, or marked done in this session, or when a ticket has no spec/plan summary section yet (any extra "## ..." section between Acceptance criteria and Log) and the ticket's work has an associated plan or spec file (docs/superpowers/plans/*.md, docs/superpowers/specs/*.md, or any *plan*.md / *spec*.md near the tickets). Covers mentioning the tickets-tui live board viewer once per session and writing a spec/plan summary section into the ticket file so tickets-tui can display it.
 ---
 
 # TUI Kanban Reminder
@@ -24,15 +24,16 @@ has already heard it once.
 
 ## 2. Ticket lacks a spec/plan summary, and one applies → write it into the ticket
 
-When creating, starting, or otherwise working on a ticket whose file does
-not yet have a `## Ringkasan spec & plan` section, check whether that
-ticket's work has an associated plan or spec document:
-`docs/superpowers/plans/*.md`, `docs/superpowers/specs/*.md`, or any
-other `*plan*.md` / `*spec*.md` near the tickets. If one exists and is
-relevant, add the section to the ticket's file, between
-`## Acceptance criteria` and `## Log`. `tickets-tui` reads this section
-and shows it in the ticket's detail panel, so it needs to live in the
-file, not just in chat.
+When creating, starting, or otherwise working on a ticket whose file
+has no section between `## Acceptance criteria` and `## Log` yet (any
+heading other than those two and `## Description` counts as this
+section, however it's worded), check whether that ticket's work has an
+associated plan or spec document: `docs/superpowers/plans/*.md`,
+`docs/superpowers/specs/*.md`, or any other `*plan*.md` / `*spec*.md`
+near the tickets. If one exists and is relevant, add the section to
+the ticket's file, between `## Acceptance criteria` and `## Log`.
+`tickets-tui` reads this section and shows it in the ticket's detail
+panel, so it needs to live in the file, not just in chat.
 
 The `tickets` skill's own commands (`new`, `note`, etc.) have no option
 for inserting this section — add it with a direct text edit to the
@@ -41,17 +42,17 @@ where editing a ticket file by hand instead of through `tickets.py` is
 expected; don't use it for anything else (status changes, logs, etc. —
 those still go through `tickets.py`).
 
-The heading itself is always written exactly as `## Ringkasan spec &
-plan`, in every conversation, no matter what language the user is
-using — the same way `## Description`, `## Acceptance criteria`, and
-`## Log` stay fixed regardless of a ticket's own language.
-`tickets-tui` finds the section by this exact heading text, so it never
-changes.
-
-Everything *inside* the section — the spec-source label, the bullets,
-and the plan line — is written in whatever language the user is using
-in this conversation. Don't default to Indonesian, or to any other
-fixed language, for that content; match the prompter.
+The heading, and everything inside the section — the spec-source
+label, the bullets, and the plan line — are all written in whatever
+language the user is using in this conversation. Don't default to
+Indonesian, or to any other fixed language, for any of it; match the
+prompter. Unlike this, `## Description`, `## Acceptance criteria`, and
+`## Log` stay fixed in English — those are the `tickets` skill's own
+headings, not this skill's, and changing them is out of scope here.
+`tickets-tui` finds this section by its position, not by its heading
+text, so the heading is free to vary; just never reuse `Description`,
+`Acceptance criteria`, or `Log` as its heading, in any language, since
+those three are reserved.
 
 Section format, Indonesian prompter:
 
@@ -72,7 +73,7 @@ Belum ada dokumen plan untuk pekerjaan ini.
 Same structure, English prompter:
 
 ```markdown
-## Ringkasan spec & plan
+## Spec & Plan Summary
 
 **Spec source:** `<path to the spec file>`, section "<the relevant section's heading>"
 
@@ -85,10 +86,10 @@ Not covered by `<path to the plan file>`; no work plan of its own yet.
 No plan document exists for this work yet.
 ```
 
-For a prompter in a different language, write those same lines
-(spec-source label, bullets, plan line) in that language instead —
-these two are examples of the pattern, not the only two languages it
-applies to.
+For a prompter in a different language, write both the heading and
+those same lines (spec-source label, bullets, plan line) in that
+language instead — these two are examples of the pattern, not the only
+two languages it applies to.
 
 Omit the spec-source line entirely if no spec file applies to this
 ticket (only a plan does) — never write it with an empty or made-up
@@ -100,9 +101,11 @@ to fit a template that doesn't apply.
 Keep it short enough to read at a glance in the TUI's detail panel —
 a one-line spec source, a few bullets, one line on the plan.
 
-If the ticket already has this section, or no relevant plan/spec file
-exists for its work, do nothing — don't add an empty section, and don't
-mention that one is missing.
+If the ticket already has a section there (any heading, any language,
+as long as it isn't `Description`, `Acceptance criteria`, or `Log`),
+or no relevant plan/spec file exists for its work, do nothing — don't
+add a second one, don't add an empty section, and don't mention that
+one is missing.
 
 ## Quick reference
 
@@ -110,6 +113,6 @@ mention that one is missing.
 |---|---|
 | First `.tickets/` operation this session | Mention `tickets-tui` once |
 | Any later `.tickets/` operation, same session | No reminder |
-| Ticket lacks the section, a plan/spec file applies | Write `## Ringkasan spec & plan` into the ticket file |
-| Ticket already has the section | Leave it alone |
+| Ticket has no summary section yet, a plan/spec file applies | Write one (heading + content, in the prompter's language) into the ticket file |
+| Ticket already has a summary section there | Leave it alone |
 | No plan/spec file applies to the ticket's work | Do nothing, don't mention its absence |

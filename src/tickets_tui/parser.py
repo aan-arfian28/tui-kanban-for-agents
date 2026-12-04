@@ -7,6 +7,8 @@ PRIORITY_ORDER = {"high": 0, "med": 1, "low": 2}
 
 FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---\n(.*)", re.S)
 ACCEPTANCE_ITEM_RE = re.compile(r"^- \[([ x])\] (.*)$")
+SECTION_RE = re.compile(r"^## (.+?)\n(.*?)(?=\n## |\Z)", re.S | re.M)
+KNOWN_HEADINGS = {"Description", "Acceptance criteria", "Log"}
 
 
 @dataclass
@@ -21,15 +23,12 @@ class Ticket:
     description: str
     acceptance_criteria: list[tuple[str, bool]]
     log: list[str]
+    spec_plan_heading: str = ""
     spec_plan_summary: str = ""
 
 
-def _section(body: str, heading: str) -> str:
-    pattern = re.compile(
-        rf"^## {re.escape(heading)}\n(.*?)(?=\n## |\Z)", re.S | re.M
-    )
-    m = pattern.search(body)
-    return m.group(1).strip() if m else ""
+def _sections(body: str) -> list[tuple[str, str]]:
+    return [(heading.strip(), content.strip()) for heading, content in SECTION_RE.findall(body)]
 
 
 def parse_ticket_file(path: Path) -> Ticket | None:
@@ -45,18 +44,23 @@ def parse_ticket_file(path: Path) -> Ticket | None:
 
         deps = [d for d in meta.get("deps", "").split(",") if d]
 
+        sections = _sections(body)
+        section_map = dict(sections)
+        extra_sections = [(h, c) for h, c in sections if h not in KNOWN_HEADINGS]
+        spec_plan_heading, spec_plan_summary = extra_sections[0] if extra_sections else ("", "")
+
         acceptance_criteria = [
             (text_, checked == "x")
             for checked, text_ in (
                 ACCEPTANCE_ITEM_RE.match(line).groups()
-                for line in _section(body, "Acceptance criteria").splitlines()
+                for line in section_map.get("Acceptance criteria", "").splitlines()
                 if ACCEPTANCE_ITEM_RE.match(line)
             )
         ]
 
         log = [
             line[2:]
-            for line in _section(body, "Log").splitlines()
+            for line in section_map.get("Log", "").splitlines()
             if line.startswith("- ")
         ]
 
@@ -68,10 +72,11 @@ def parse_ticket_file(path: Path) -> Ticket | None:
             deps=deps,
             created=meta.get("created", ""),
             updated=meta.get("updated", ""),
-            description=_section(body, "Description"),
+            description=section_map.get("Description", ""),
             acceptance_criteria=acceptance_criteria,
             log=log,
-            spec_plan_summary=_section(body, "Ringkasan spec & plan"),
+            spec_plan_heading=spec_plan_heading,
+            spec_plan_summary=spec_plan_summary,
         )
     except (OSError, KeyError, ValueError):
         return None

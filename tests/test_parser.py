@@ -58,9 +58,29 @@ def test_parse_ticket_file_spec_plan_summary(tmp_path):
         "## Log\n"
     )
     t = parse_ticket_file(p)
+    assert t.spec_plan_heading == "Ringkasan spec & plan"
     assert "Sumber spec" in t.spec_plan_summary
     assert "docs/superpowers/specs/2026-12-04-order-flow-design.md" in t.spec_plan_summary
     assert "Tidak termasuk dalam" in t.spec_plan_summary
+
+
+def test_parse_ticket_file_spec_plan_summary_heading_in_other_language(tmp_path):
+    p = tmp_path / "TKT-020-rate-limit.md"
+    p.write_text(
+        "---\nid: TKT-020\ntitle: Add rate limiting\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\nLimit login attempts.\n\n"
+        "## Acceptance criteria\n- [ ] 5 attempts per minute per IP\n\n"
+        "## Spec & Plan Summary\n\n"
+        "**Spec source:** `docs/superpowers/specs/2026-01-01-auth-hardening.md`\n\n"
+        "- Sliding window, 5 per minute per IP.\n\n"
+        "**Plan:** No plan document exists for this work yet.\n\n"
+        "## Log\n"
+    )
+    t = parse_ticket_file(p)
+    assert t.spec_plan_heading == "Spec & Plan Summary"
+    assert "Spec source" in t.spec_plan_summary
+    assert "Sliding window" in t.spec_plan_summary
 
 
 def test_parse_ticket_file_no_spec_plan_summary_section(tmp_path):
@@ -72,6 +92,7 @@ def test_parse_ticket_file_no_spec_plan_summary_section(tmp_path):
     )
     t = parse_ticket_file(p)
     assert t.spec_plan_summary == ""
+    assert t.spec_plan_heading == ""
 
 
 def test_parse_ticket_file_malformed_returns_none(tmp_path):

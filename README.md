@@ -7,8 +7,9 @@ Two small pieces that go together for watching AI-agent ticket boards:
   skill, among others).
 - **`tui-kanban-reminder`** — a companion Claude Code skill that reminds
   the user, once per session, that they can watch the board live with
-  `tickets-tui`, and that summarizes a project's plan/spec file before
-  reporting on ticket work.
+  `tickets-tui`, and that writes a short spec/plan summary into a
+  ticket's file when one applies, so `tickets-tui` has something to
+  show for it.
 
 Neither piece manages tickets itself — both assume something else (such
 as the `tickets` skill) is already creating and updating `.tickets/`.
@@ -87,9 +88,9 @@ Password hashing, session or JWT, email uniqueness.
 - [x] User can register, log in, log out
 - [ ] Passwords stored hashed
 
-## Ringkasan spec & plan
+## Spec & Plan Summary
 
-**Sumber spec:** `docs/superpowers/specs/2026-11-15-auth-design.md`
+**Spec source:** `docs/superpowers/specs/2026-11-15-auth-design.md`
 
 - Session cookies, not JWT, to match the rest of the app.
 
@@ -100,11 +101,14 @@ Password hashing, session or JWT, email uniqueness.
 ```
 
 `status` must be one of `todo`, `doing`, `blocked`, `done`; `priority`
-one of `high`, `med`, `low`. `## Ringkasan spec & plan` is optional —
-when present (between Acceptance criteria and Log), `tickets-tui` shows
-it verbatim in the detail panel; when absent, nothing is shown for it.
-Any tool that writes files in this format under `.tickets/` in the
-project root works with `tickets-tui`.
+one of `high`, `med`, `low`. The section between `Acceptance criteria`
+and `Log` is optional and its heading can be anything (any wording, any
+language — `tickets-tui` finds it by position, not by its exact text,
+as long as it isn't itself titled `Description`, `Acceptance criteria`,
+or `Log`). When present, `tickets-tui` shows it verbatim, heading and
+all, in the detail panel; when absent, nothing is shown for it. Any
+tool that writes files in this format under `.tickets/` in the project
+root works with `tickets-tui`.
 
 ## tui-kanban-reminder (skill)
 
@@ -121,10 +125,11 @@ It adds two behaviors around ticket work in a session:
 1. The first time a ticket is created, listed, started, blocked, or
    closed in a session, it has Claude mention `tickets-tui` once — not
    on every later ticket operation in the same session.
-2. When the ticket work at hand has an associated plan or spec file
-   (`docs/superpowers/plans/*.md`, `docs/superpowers/specs/*.md`, or any
-   `*plan*.md` / `*spec*.md` nearby), it has Claude give a short summary
-   of that file before reporting on the tickets.
+2. When a ticket has no spec/plan summary section yet and its work has
+   an associated plan or spec file (`docs/superpowers/plans/*.md`,
+   `docs/superpowers/specs/*.md`, or any `*plan*.md` / `*spec*.md`
+   nearby), it has Claude write a short summary of that file directly
+   into the ticket, in whichever language the conversation is in.
 
 See [`skill/tui-kanban-reminder/SKILL.md`](skill/tui-kanban-reminder/SKILL.md)
 for the exact instructions.
