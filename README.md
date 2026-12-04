@@ -87,13 +87,24 @@ Password hashing, session or JWT, email uniqueness.
 - [x] User can register, log in, log out
 - [ ] Passwords stored hashed
 
+## Ringkasan spec & plan
+
+**Sumber spec:** `docs/superpowers/specs/2026-11-15-auth-design.md`
+
+- Session cookies, not JWT, to match the rest of the app.
+
+**Plan:** part of `docs/superpowers/plans/2026-11-15-auth.md`, task 2.
+
 ## Log
 - 2026-11-15 16:40 started
 ```
 
 `status` must be one of `todo`, `doing`, `blocked`, `done`; `priority`
-one of `high`, `med`, `low`. Any tool that writes files in this format
-under `.tickets/` in the project root works with `tickets-tui`.
+one of `high`, `med`, `low`. `## Ringkasan spec & plan` is optional —
+when present (between Acceptance criteria and Log), `tickets-tui` shows
+it verbatim in the detail panel; when absent, nothing is shown for it.
+Any tool that writes files in this format under `.tickets/` in the
+project root works with `tickets-tui`.
 
 ## tui-kanban-reminder (skill)
 

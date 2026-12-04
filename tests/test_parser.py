@@ -41,6 +41,39 @@ def test_parse_ticket_file_no_deps_line_at_all(tmp_path):
     assert t.deps == []
 
 
+def test_parse_ticket_file_spec_plan_summary(tmp_path):
+    p = tmp_path / "TKT-047-mark-unpaid.md"
+    p.write_text(
+        "---\nid: TKT-047\ntitle: Tandai tagihan tidak dibayar\nstatus: todo\n"
+        "priority: med\ndeps: TKT-046\ncreated: x\nupdated: x\n---\n"
+        "\n## Description\nManajer menutup sesi meja yang belum dibayar.\n\n"
+        "## Acceptance criteria\n- [ ] Meja Belum bayar bisa ditutup manajer\n\n"
+        "## Ringkasan spec & plan\n\n"
+        "**Sumber spec:** `docs/superpowers/specs/2026-12-04-order-flow-design.md`, "
+        "bagian \"Keterbatasan yang diterima\"\n\n"
+        "- Tamu yang pergi tanpa bayar meninggalkan meja Belum bayar.\n"
+        "- Perbaikan: tombol manajer \"Tandai tidak dibayar\".\n\n"
+        "**Plan:** Tidak termasuk dalam `docs/superpowers/plans/2026-12-04-order-flow.md`; "
+        "belum ada rencana kerja sendiri.\n\n"
+        "## Log\n"
+    )
+    t = parse_ticket_file(p)
+    assert "Sumber spec" in t.spec_plan_summary
+    assert "docs/superpowers/specs/2026-12-04-order-flow-design.md" in t.spec_plan_summary
+    assert "Tidak termasuk dalam" in t.spec_plan_summary
+
+
+def test_parse_ticket_file_no_spec_plan_summary_section(tmp_path):
+    p = tmp_path / "TKT-001-a.md"
+    p.write_text(
+        "---\nid: TKT-001\ntitle: A\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+    t = parse_ticket_file(p)
+    assert t.spec_plan_summary == ""
+
+
 def test_parse_ticket_file_malformed_returns_none(tmp_path):
     p = tmp_path / "TKT-999-broken.md"
     p.write_text("not a ticket file at all")

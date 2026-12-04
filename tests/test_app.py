@@ -111,6 +111,50 @@ async def test_selecting_card_shows_detail(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_detail_panel_shows_spec_plan_summary_when_present(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-047-mark-unpaid.md").write_text(
+        "---\nid: TKT-047\ntitle: Tandai tagihan tidak dibayar\nstatus: todo\n"
+        "priority: med\ndeps: TKT-046\ncreated: x\nupdated: x\n---\n"
+        "\n## Description\nManajer menutup sesi meja yang belum dibayar.\n\n"
+        "## Acceptance criteria\n- [ ] Meja Belum bayar bisa ditutup manajer\n\n"
+        "## Ringkasan spec & plan\n\n"
+        "**Sumber spec:** `docs/superpowers/specs/2026-12-04-order-flow-design.md`\n\n"
+        "- Tamu yang pergi tanpa bayar meninggalkan meja Belum bayar.\n\n"
+        "**Plan:** Tidak termasuk dalam plan; belum ada rencana kerja sendiri.\n\n"
+        "## Log\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        card = app.query_one("#col-todo TicketCard")
+        card.focus()
+        await pilot.press("enter")
+        text = app.query_one(DetailPanel).visual.plain
+        assert "Sumber spec" in text
+        assert "docs/superpowers/specs/2026-12-04-order-flow-design.md" in text
+        assert "Tidak termasuk dalam plan" in text
+
+
+@pytest.mark.asyncio
+async def test_detail_panel_has_no_spec_plan_heading_when_section_absent(tmp_path, monkeypatch):
+    d = tmp_path / ".tickets"; d.mkdir()
+    (d / "TKT-001-a.md").write_text(
+        "---\nid: TKT-001\ntitle: A\nstatus: todo\n"
+        "priority: high\ndeps: \ncreated: x\nupdated: x\n---\n"
+        "\n## Description\n\n\n## Acceptance criteria\n- [ ] x\n\n## Log\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    app = TicketsTuiApp()
+    async with app.run_test() as pilot:
+        card = app.query_one("#col-todo TicketCard")
+        card.focus()
+        await pilot.press("enter")
+        text = app.query_one(DetailPanel).visual.plain
+        assert "Ringkasan spec" not in text
+
+
+@pytest.mark.asyncio
 async def test_detail_panel_scrolls_to_reach_content_taller_than_panel(tmp_path, monkeypatch):
     log_lines = "\n".join(f"- entry {i}" for i in range(30))
     d = tmp_path / ".tickets"; d.mkdir()

@@ -21,6 +21,7 @@ class Ticket:
     description: str
     acceptance_criteria: list[tuple[str, bool]]
     log: list[str]
+    spec_plan_summary: str = ""
 
 
 def _section(body: str, heading: str) -> str:
@@ -70,6 +71,7 @@ def parse_ticket_file(path: Path) -> Ticket | None:
             description=_section(body, "Description"),
             acceptance_criteria=acceptance_criteria,
             log=log,
+            spec_plan_summary=_section(body, "Ringkasan spec & plan"),
         )
     except (OSError, KeyError, ValueError):
         return None

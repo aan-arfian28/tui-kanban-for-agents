@@ -35,6 +35,10 @@ class DetailPanel(Static):
         lines = [f"{ticket.id}: {ticket.title}", "", ticket.description, ""]
         for text, checked in ticket.acceptance_criteria:
             lines.append(f"[{'x' if checked else ' '}] {text}")
+        if ticket.spec_plan_summary:
+            lines.append("")
+            lines.append("Ringkasan spec & plan:")
+            lines.append(ticket.spec_plan_summary)
         lines.append("")
         lines.append(f"Deps: {', '.join(ticket.deps)}")
         lines.append("")
