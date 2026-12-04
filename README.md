@@ -163,6 +163,13 @@ for the exact instructions.
 
 ## Development
 
+The test suite (`tests/`) is git-ignored and not part of this
+published repo, to keep the code a user needs to review before
+installing to just what actually runs: `src/tickets_tui/` and
+`pyproject.toml`. It was used throughout development (TDD, one test
+per behavior) and still runs locally if you're working from a copy of
+this repo that has it:
+
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
