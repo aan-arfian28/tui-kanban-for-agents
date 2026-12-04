@@ -147,6 +147,12 @@ instead:
 ln -s "$(pwd)/skill/tui-kanban-reminder" ~/.agents/skills/tui-kanban-reminder
 ```
 
+Or, instead of running the command yourself, you can just ask your
+coding agent to do it, in chat, with a prompt like:
+
+> Copy or symlink the `skill/tui-kanban-reminder/` folder from this
+> repo into your skills directory, then confirm it's installed.
+
 It adds two behaviors around ticket work in a session:
 
 1. The first time a ticket is created, listed, started, blocked, or
