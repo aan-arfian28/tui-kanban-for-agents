@@ -8,9 +8,10 @@ ticket boards:
 - **`tickets`** — a skill that has your coding agent plan and track its
   work as markdown tickets in `.tickets/`.
 - **`tickets-tui`** — a realtime kanban TUI for `.tickets/` boards (the
-  file-based ticket format the `tickets` skill writes). Mostly read-only — the one exception is appending an
-  `INVALID:` alert line to a ticket's own `## Log` when it's out of
-  sync with its parent (see [Parent/child tickets](#parentchild-tickets) below).
+  file-based ticket format the `tickets` skill writes). Mostly
+  read-only — the one exception is appending an `INVALID:` alert line
+  to a ticket's own `## Log` when it's out of sync with its parent (see
+  [Parent/child tickets](#parentchild-tickets) below).
 - **`tui-kanban-reminder`** — a companion skill that reminds
   the user, once per session, that they can watch the board live with
   `tickets-tui`, and that writes a short spec/plan summary into a
@@ -28,9 +29,12 @@ set up all three pieces, in chat, with a prompt like:
 > In this repo, install `tickets-tui` into my local Python environment
 > (e.g. `pipx install -e .`, following the Install section of its
 > README), then copy or symlink both `skill/tickets/` and
-> `skill/tui-kanban-reminder/` into your own skills directory (Claude Code: `~/.claude/skills/`; Codex,
-> Gemini CLI, Copilot CLI: the shared `~/.agents/skills/`). Confirm
-> all three are installed when done.
+> `skill/tui-kanban-reminder/` into your own skills directory (Claude
+> Code: `~/.claude/skills/`; Codex, Gemini CLI, Copilot CLI: the shared
+> `~/.agents/skills/`). Finally, append the rule from the README's "Use
+> tickets in every session" section to your global instructions file,
+> keeping what is already there and skipping it if the rule is already
+> present. Show me what you changed and confirm everything is installed.
 
 Or do it by hand: `tickets-tui` installs into the local Python
 environment (see [Install](#install) below) — it's a plain console
@@ -38,8 +42,9 @@ script, not a skill, so it works the same regardless of which coding
 agent (or none at all) you're using. The two skills are copied or
 symlinked into the agent's skills directory, which differs by runtime
 as above (see [Installing the skills](#installing-the-skills) for the
-exact commands). Start a new agent session afterwards so it picks them
-up.
+exact commands), and a short rule in the agent's global instructions
+makes it [use tickets in every session](#use-tickets-in-every-session).
+Start a new agent session afterwards so it picks everything up.
 
 ## tickets-tui
 
@@ -187,6 +192,35 @@ ln -s "$(pwd)/skill/tui-kanban-reminder" ~/.agents/skills/tui-kanban-reminder
 
 (Or just ask your coding agent to do this for you — see the chat
 prompt in [the section above](#using-this-with-a-coding-agent-claude-code-codex-etc).)
+
+## Use tickets in every session
+
+Installing a skill only makes it available: the agent still decides when
+to use it, and may skip it if you don't mention tickets. To make it the
+default, add this rule to your agent's global instructions file, which
+is loaded in every session and every project:
+
+```markdown
+# Tickets
+- Before work that changes files or takes more than one step, use the `tickets` skill: check `list`, create a ticket if none fits, then `start` it.
+- Update the ticket as you work, and mark it `done` only after verifying the result.
+- Skip tickets for questions and trivial edits.
+```
+
+| Agent | Global instructions file |
+|---|---|
+| Claude Code | `~/.claude/CLAUDE.md` |
+| Codex | `~/.codex/AGENTS.md` |
+| Gemini CLI | `~/.gemini/GEMINI.md` |
+| Copilot CLI | `~/.copilot/copilot-instructions.md` |
+
+Create the file if it doesn't exist, and add to it rather than replacing
+it if it does. To use tickets in one project only, put the rule in that
+project's own instructions file instead (`CLAUDE.md`, `AGENTS.md`, or
+`GEMINI.md` in its root).
+
+This is an instruction, not a hard guarantee: an agent can still miss it
+now and then. If it does, just tell it to use tickets.
 
 ## tickets (skill)
 
