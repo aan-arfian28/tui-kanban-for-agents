@@ -55,6 +55,7 @@ The board updates by itself about once a second.
 | Enter, or click | Show the ticket's details |
 | Space, or click `▸` / `▾` | Show or hide sub-tasks |
 | / | Filter by id or title; Enter keeps the filter, Esc clears it |
+| Drag with the mouse | Copy the selected text |
 | n | Turn alerts off or on |
 | q | Quit |
 

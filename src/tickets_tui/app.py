@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import asyncio
+
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Input, Label, Static
 
 from tickets_tui.alerts import AlertStack, Change, find_changes, send_desktop, summarise
+from tickets_tui.clipboard import copy_with_tool
 from tickets_tui.parser import PRIORITY_ORDER, STATUSES, Ticket, archived_ids, find_tickets_dir, index_by_id, load_board
 from tickets_tui.validate import find_mismatches, in_sync, write_mismatch_alert
 from tickets_tui.widgets import ChildRow, ChildrenToggled, DetailPanel, TicketCard, TicketSelected
@@ -191,6 +194,23 @@ class TicketsTuiApp(App):
     async def on_mount(self) -> None:
         await self.poll_and_refresh()
         self.set_interval(1.0, self.poll_and_refresh)
+
+    def on_text_selected(self) -> None:
+        text = self.screen.get_selected_text()
+        if text:
+            self.copy_to_clipboard(text)
+            self.screen.clear_selection()  # or the next click would copy it again
+
+    def copy_to_clipboard(self, text: str) -> None:
+        super().copy_to_clipboard(text)  # asks the terminal, which may ignore it
+        self.run_worker(self._copy_with_tool(text))
+
+    async def _copy_with_tool(self, text: str) -> None:
+        if await asyncio.to_thread(copy_with_tool, text):
+            message = f"copied {len(text)} chars to clipboard"
+        else:
+            message = f"sent {len(text)} chars to the terminal's clipboard"
+        self.query_one(AlertStack).push(Change("info", message))
 
     def action_toggle_alerts(self) -> None:
         self.alerts_on = not self.alerts_on

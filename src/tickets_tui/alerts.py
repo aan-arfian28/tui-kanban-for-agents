@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 
 from textual.containers import Vertical
 from textual.content import Content
+from textual.events import Click, MouseDown
 from textual.widgets import Static
 
 from tickets_tui.parser import Ticket
@@ -145,6 +146,7 @@ class Alert(Static):
 
     def __init__(self, change: Change) -> None:
         self.change = change
+        self._pressed_at = None
         super().__init__(classes=change.level)
 
     def render(self) -> Content:
@@ -154,8 +156,12 @@ class Alert(Static):
     def on_mount(self) -> None:
         self.set_timer(SECONDS, self.remove)
 
-    def on_click(self) -> None:
-        self.remove()
+    def on_mouse_down(self, event: MouseDown) -> None:
+        self._pressed_at = event.screen_offset
+
+    def on_click(self, event: Click) -> None:
+        if event.screen_offset == self._pressed_at:  # a drag selects text instead
+            self.remove()
 
 
 class AlertStack(Vertical):
