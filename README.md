@@ -89,6 +89,7 @@ and its first ticket appear.
 |---|---|
 | Tab / Shift+Tab | Move focus to the next / previous card |
 | Enter, or click | Select the card and show its details; a child card also expands |
+| Space, or click `▸` / `▾` | Show or hide the children of a done parent |
 | q | Quit |
 
 The detail panel at the bottom scrolls independently (mouse wheel or
@@ -163,8 +164,9 @@ the new ticket at the parent's current status). The rules:
   and counts towards the parent's column rather than DONE. It moves to
   DONE together with the parent.
 - Once the parent is `done`, its children are hidden to save space.
-  Select the parent to list them (`▸` turns into `▾`); selecting any
-  other ticket hides them again.
+  Click `▸ (x/y done)` on the parent card to list them and
+  `▾ (x/y done)` to hide them, or press Space with the card focused.
+  Selecting any other ticket hides them again.
 - The parent card shows a `(x/y done)` count of its direct children.
 - A child that breaks the rules above gets a card of its own in its own
   status column, with a `↓ TKT-001` badge naming its parent. So does a

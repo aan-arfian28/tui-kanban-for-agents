@@ -4,7 +4,7 @@ from textual.widgets import Label, Static
 
 from tickets_tui.parser import PRIORITY_ORDER, STATUSES, Ticket, find_tickets_dir, index_by_id, load_board
 from tickets_tui.validate import find_mismatches, in_sync, write_mismatch_alert
-from tickets_tui.widgets import ChildRow, DetailPanel, TicketCard, TicketSelected
+from tickets_tui.widgets import ChildRow, ChildrenToggled, DetailPanel, TicketCard, TicketSelected
 
 COLUMN_IDS = {status: f"col-{status}" for status in STATUSES}
 
@@ -46,6 +46,15 @@ class TicketsTuiApp(App):
     .card:focus {
         border: round $accent;
         background: $accent 30%;
+    }
+
+    .card {
+        link-style: none;
+        link-color: $foreground;
+        link-background: transparent;
+        link-style-hover: none;
+        link-color-hover: $background;
+        link-background-hover: $foreground;
     }
 
     .card.has-children, .card.child {
@@ -96,6 +105,7 @@ class TicketsTuiApp(App):
     """
 
     selected_id: str | None = None
+    open_parent_id: str | None = None
     _board: dict[str, list[Ticket]] | None = None
 
     def compose(self) -> ComposeResult:
@@ -114,10 +124,17 @@ class TicketsTuiApp(App):
     def on_ticket_selected(self, message: TicketSelected) -> None:
         self.selected_id = message.ticket.id
         self.query_one(DetailPanel).update_ticket(message.ticket)
+        if self.open_parent_id not in (message.ticket.id, message.ticket.parent):
+            self.open_parent_id = None
+        self.apply_selection()
+
+    def on_children_toggled(self, message: ChildrenToggled) -> None:
+        parent_id = message.ticket.id
+        self.open_parent_id = None if self.open_parent_id == parent_id else parent_id
         self.apply_selection()
 
     def apply_selection(self) -> None:
-        """Expand the selected child, and list a done parent's children only while in use."""
+        """Expand the selected child, and list a done parent's children only while open."""
         rows_by_parent: dict[str, list[ChildRow]] = {}
         for row in self.query(ChildRow):
             rows_by_parent.setdefault(row.card.ticket.parent, []).append(row)
@@ -130,9 +147,7 @@ class TicketsTuiApp(App):
             if not rows:
                 continue
             collapsible = card.ticket.status == "done"
-            is_open = not collapsible or self.selected_id in (
-                card.ticket.id, *(row.card.ticket.id for row in rows)
-            )
+            is_open = not collapsible or card.ticket.id == self.open_parent_id
             card.set_class(is_open, "has-children")
             if collapsible:
                 card.set_children_open(is_open)

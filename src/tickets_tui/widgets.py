@@ -2,6 +2,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.content import Content
 from textual.message import Message
+from textual.style import Style
 from textual.widget import Widget
 from textual.widgets import Static
 
@@ -9,6 +10,12 @@ from tickets_tui.parser import Ticket
 
 
 class TicketSelected(Message):
+    def __init__(self, ticket: Ticket) -> None:
+        self.ticket = ticket
+        super().__init__()
+
+
+class ChildrenToggled(Message):
     def __init__(self, ticket: Ticket) -> None:
         self.ticket = ticket
         super().__init__()
@@ -30,17 +37,21 @@ class TicketCard(Static):
         self.set_class(indent and ticket.status == "done", "done")
         self.set_class(not expanded, "compact")
 
-    def _text(self) -> str:
+    def _text(self) -> Content:
         ticket = self.ticket
         mark = "✓ " if ticket.parent and ticket.status == "done" else ""
         if not self.expanded:
-            return f"{mark}[{ticket.priority}] {ticket.title}"
+            return Content(f"{mark}[{ticket.priority}] {ticket.title}")
         lines = [f"{mark}{ticket.id} [{ticket.priority}]", ticket.title]
         if ticket.parent:
             lines.append(f"↓ {ticket.parent}")
+        text = Content("\n".join(lines))
         if self.rollup:
-            lines.append(self.children_marker + self.rollup)
-        return "\n".join(lines)
+            rollup = Content(self.children_marker + self.rollup)
+            if self.children_marker:
+                rollup = rollup.stylize(Style.from_meta({"@click": "toggle_children"}))
+            text = Content("\n").join([text, rollup])
+        return text
 
     def set_expanded(self, expanded: bool) -> None:
         self.expanded = expanded
@@ -54,9 +65,16 @@ class TicketCard(Static):
     def on_key(self, event) -> None:
         if event.key == "enter":
             self.post_message(TicketSelected(self.ticket))
+        elif event.key == "space" and self.children_marker:
+            event.stop()
+            self.action_toggle_children()
 
-    def on_click(self) -> None:
-        self.post_message(TicketSelected(self.ticket))
+    def on_click(self, event) -> None:
+        if "@click" not in event.style.meta:
+            self.post_message(TicketSelected(self.ticket))
+
+    def action_toggle_children(self) -> None:
+        self.post_message(ChildrenToggled(self.ticket))
 
 
 class TreeConnector(Widget):
