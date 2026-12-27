@@ -52,6 +52,7 @@ The board updates by itself about once a second.
 | Tab / Shift+Tab | Next / previous card |
 | Enter, or click | Show the ticket's details |
 | Space, or click `▸` / `▾` | Show or hide sub-tasks |
+| / | Filter by id or title; Enter keeps the filter, Esc clears it |
 | q | Quit |
 
 ### Sub-tasks

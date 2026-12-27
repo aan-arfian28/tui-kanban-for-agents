@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.widgets import Label, Static
+from textual.widgets import Input, Label, Static
 
 from tickets_tui.parser import PRIORITY_ORDER, STATUSES, Ticket, archived_ids, find_tickets_dir, index_by_id, load_board
 from tickets_tui.validate import find_mismatches, in_sync, write_mismatch_alert
@@ -43,7 +43,11 @@ def dep_note(ticket: Ticket, by_id: dict[str, Ticket], archived: set[str]) -> st
 
 
 class TicketsTuiApp(App):
-    BINDINGS = [("q", "quit", "Quit")]
+    BINDINGS = [
+        ("q", "quit", "Quit"),
+        ("slash", "filter", "Filter"),
+        ("escape", "clear_filter", "Clear filter"),
+    ]
 
     CSS = """
     #header-todo { color: blue; text-style: bold; }
@@ -107,6 +111,11 @@ class TicketsTuiApp(App):
         padding: 0 1;
     }
 
+    #filter {
+        dock: top;
+        display: none;
+    }
+
     #detail-scroll {
         dock: bottom;
         height: 10;
@@ -124,6 +133,7 @@ class TicketsTuiApp(App):
     _board: dict[str, list[Ticket]] | None = None
 
     def compose(self) -> ComposeResult:
+        yield Input(placeholder="Filter by id or title (Esc to clear)", id="filter")
         with Horizontal():
             for status in STATUSES:
                 with Vertical():
@@ -136,10 +146,44 @@ class TicketsTuiApp(App):
         super().__init__()
         self.collapsed_ids: set[str] = set()
         self._archived: set[str] = set()
+        self.filter_text = ""
+        self._empty_message = "(empty)"
 
     async def on_mount(self) -> None:
         await self.poll_and_refresh()
         self.set_interval(1.0, self.poll_and_refresh)
+
+    def action_filter(self) -> None:
+        box = self.query_one("#filter", Input)
+        box.display = True
+        box.focus()
+
+    def action_clear_filter(self) -> None:
+        box = self.query_one("#filter", Input)
+        if box.display:
+            box.value = ""  # on_input_changed redraws the board
+            box.display = False
+            self.focus_card()
+
+    async def on_input_changed(self, message: Input.Changed) -> None:
+        self.filter_text = message.value.strip().casefold()
+        if self._board is not None:
+            await self.render_board(self._board, self._empty_message)
+            if not self.query_one("#filter").has_focus:
+                self.focus_card()
+
+    def on_input_submitted(self) -> None:
+        self.focus_card()
+
+    def focus_card(self) -> None:
+        """Focus the selected card, its parent if it is hidden, or else the first card."""
+        cards = {card.ticket.id: card for card in self.query(TicketCard)}
+        card = cards.get(self.selected_id)
+        if card is not None and isinstance(card.parent, ChildRow) and not card.parent.display:
+            card = cards[card.ticket.parent]
+        card = card or next(iter(cards.values()), None)
+        if card is not None:
+            card.focus()
 
     def on_ticket_selected(self, message: TicketSelected) -> None:
         self.selected_id = message.ticket.id
@@ -173,6 +217,7 @@ class TicketsTuiApp(App):
                 is_open = card.ticket.id == self.open_parent_id
             else:
                 is_open = card.ticket.id not in self.collapsed_ids
+            is_open = is_open or bool(self.filter_text)
             card.set_class(is_open, "has-children")
             card.set_children_open(is_open)
             for row in rows:
@@ -190,22 +235,14 @@ class TicketsTuiApp(App):
             return
         self._board = board
         self._archived = archived
-        await self.render_board(
-            board, empty_message="waiting for .tickets/..." if tickets_dir is None else "(empty)"
-        )
+        self._empty_message = "waiting for .tickets/..." if tickets_dir is None else "(empty)"
+        await self.render_board(board, self._empty_message)
 
-        if self.selected_id is not None:
-            selected_ticket = next(
-                (t for tickets in board.values() for t in tickets if t.id == self.selected_id),
-                None,
-            )
-            if selected_ticket is not None:
-                self.query_one(DetailPanel).update_ticket(selected_ticket)
-                cards = {card.ticket.id: card for card in self.query(TicketCard)}
-                card = cards[selected_ticket.id]
-                if isinstance(card.parent, ChildRow) and not card.parent.display:
-                    card = cards[selected_ticket.parent]
-                card.focus()
+        selected_ticket = index_by_id(board).get(self.selected_id)
+        if selected_ticket is not None:
+            self.query_one(DetailPanel).update_ticket(selected_ticket)
+            if not self.query_one("#filter").has_focus:
+                self.focus_card()
 
     async def render_board(self, board: dict[str, list[Ticket]], empty_message: str = "(empty)") -> None:
         by_id = index_by_id(board)
@@ -214,10 +251,20 @@ class TicketsTuiApp(App):
         tickets_by_parent = [t.parent for tickets in board.values() for t in tickets]
         done_by_parent = [t.parent for t in board["done"]]
 
+        if self.filter_text:
+            matches = {t.id for t in by_id.values() if self.filter_text in f"{t.id} {t.title}".casefold()}
+            children = {p: [c for c in group if c.id in matches] for p, group in children.items()}
+            empty_message = "(no match)"
+        else:
+            matches = set(by_id)
+
         for status in STATUSES:
             column = self.query_one(f"#{COLUMN_IDS[status]}")
             await column.remove_children()
-            tickets = [t for t in board[status] if t.id not in nested_ids]
+            tickets = [
+                t for t in board[status]
+                if t.id not in nested_ids and (t.id in matches or children.get(t.id))
+            ]
             shown = len(tickets) + sum(len(children.get(t.id, [])) for t in tickets)
             self.query_one(f"#header-{status}", Label).update(f"{status.upper()} ({shown})")
             if not tickets:
