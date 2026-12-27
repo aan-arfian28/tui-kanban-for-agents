@@ -109,6 +109,13 @@ def find_tickets_dir(cwd: Path | None = None) -> Path | None:
     return tickets_dir if tickets_dir.is_dir() else None
 
 
+def archived_ids(tickets_dir: Path | None) -> set[str]:
+    """Ids of archived tickets, all of which were done."""
+    if tickets_dir is None:
+        return set()
+    return {"-".join(p.name.split("-")[:2]) for p in (tickets_dir / "archive").glob("TKT-*.md")}
+
+
 def load_board(tickets_dir: Path | None) -> dict[str, list[Ticket]]:
     board: dict[str, list[Ticket]] = {status: [] for status in STATUSES}
     if tickets_dir is None or not tickets_dir.is_dir():

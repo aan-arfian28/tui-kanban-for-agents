@@ -33,6 +33,8 @@ Password hashing, session or JWT, email uniqueness.
 - 2026-11-15 16:40 started — by Claude
 ```
 
+Archived tickets live in `.tickets/archive/`. The board hides them and treats them as done.
+
 ## Fields
 
 | Field | Value |

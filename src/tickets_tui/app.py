@@ -4,7 +4,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Label, Static
 
-from tickets_tui.parser import PRIORITY_ORDER, STATUSES, Ticket, find_tickets_dir, index_by_id, load_board
+from tickets_tui.parser import PRIORITY_ORDER, STATUSES, Ticket, archived_ids, find_tickets_dir, index_by_id, load_board
 from tickets_tui.validate import find_mismatches, in_sync, write_mismatch_alert
 from tickets_tui.widgets import ChildRow, ChildrenToggled, DetailPanel, TicketCard, TicketSelected
 
@@ -30,14 +30,14 @@ def nested_children(board: dict[str, list[Ticket]]) -> dict[str, list[Ticket]]:
     return nested
 
 
-def dep_note(ticket: Ticket, by_id: dict[str, Ticket]) -> str:
+def dep_note(ticket: Ticket, by_id: dict[str, Ticket], archived: set[str]) -> str:
     """Whether a todo ticket can be started, or empty if it depends on nothing."""
     if ticket.status != "todo" or not ticket.deps:
         return ""
     waiting = [
         dep if dep in by_id else f"{dep} (missing)"
         for dep in ticket.deps
-        if dep not in by_id or by_id[dep].status != "done"
+        if dep not in archived and (dep not in by_id or by_id[dep].status != "done")
     ]
     return f"waits for {', '.join(waiting)}" if waiting else "ready"
 
@@ -135,6 +135,7 @@ class TicketsTuiApp(App):
     def __init__(self) -> None:
         super().__init__()
         self.collapsed_ids: set[str] = set()
+        self._archived: set[str] = set()
 
     async def on_mount(self) -> None:
         await self.poll_and_refresh()
@@ -180,13 +181,15 @@ class TicketsTuiApp(App):
     async def poll_and_refresh(self) -> None:
         tickets_dir = find_tickets_dir()
         board = load_board(tickets_dir)
+        archived = archived_ids(tickets_dir)
 
         for ticket, parent_status in find_mismatches(board):
             write_mismatch_alert(ticket, parent_status)
 
-        if board == self._board:
+        if board == self._board and archived == self._archived:
             return
         self._board = board
+        self._archived = archived
         await self.render_board(
             board, empty_message="waiting for .tickets/..." if tickets_dir is None else "(empty)"
         )
@@ -225,9 +228,9 @@ class TicketsTuiApp(App):
                 total = tickets_by_parent.count(ticket.id)
                 rollup = f"({done_by_parent.count(ticket.id)}/{total} done)" if total else ""
                 group = children.get(ticket.id, [])
-                await column.mount(TicketCard(ticket, rollup=rollup, dep_note=dep_note(ticket, by_id)))
+                await column.mount(TicketCard(ticket, rollup=rollup, dep_note=dep_note(ticket, by_id, self._archived)))
                 for child in group:
-                    await column.mount(ChildRow(child, last=child is group[-1], dep_note=dep_note(child, by_id)))
+                    await column.mount(ChildRow(child, last=child is group[-1], dep_note=dep_note(child, by_id, self._archived)))
 
         self.apply_selection()
 

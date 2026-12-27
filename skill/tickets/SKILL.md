@@ -14,7 +14,7 @@ Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project
 | Command | Purpose |
 |---|---|
 | `new "Title" [-p high\|med\|low] [-d "description"] [-a "criterion" ...] [--deps TKT-001,TKT-002] [-P TKT-001]` | Create ticket (`-P` makes it a child; it starts at the parent's current status) |
-| `list [--status todo\|doing\|blocked\|done\|all]` | Board overview (default: not done) |
+| `list [--status todo\|doing\|blocked\|done\|all\|archived]` | Board overview (default: not done) |
 | `next` | Highest-priority `todo` ticket whose deps are all done |
 | `show TKT-001` | Print full ticket |
 | `start TKT-001 [-b "actor"]` | todo → doing |
@@ -22,6 +22,7 @@ Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project
 | `check TKT-001 1 2 [--undo]` | Tick (or untick) acceptance criteria by number |
 | `done TKT-001 ["summary"] [-b "actor"] [--force]` | → done, appends summary; refused while criteria are unchecked |
 | `note TKT-001 "text" [-b "actor"]` | Append a progress note |
+| `archive [TKT-001 ...]` | Move done tickets (all, or the ones named) to `.tickets/archive/`; children move with their parent |
 | `ask TKT-001 "question" [-b "actor"]` | Record a question for the user; the ticket gets a `?` on the board |
 | `answer TKT-001 1 "text" [-b "actor"]` | Record the answer to question 1 |
 
@@ -69,7 +70,7 @@ mismatch you didn't expect.
   when a human is running the command themselves from their own
   shell, not through an agent.
 - Only `check` a criterion you actually verified. Use `done --force` only when the user agrees to drop the unchecked ones; it is recorded in the log.
-- Don't delete tickets; close or note them.
+- Don't delete tickets; close or note them. `archive` finished ones only when the user asks to clear the board.
 - Keep titles imperative and short ("Add login rate limit"). Put detail in description.
 - Don't invent scope: new discovered work becomes a new ticket, not an expansion of the current one.
 - In a git repo, `new` automatically adds `.tickets/` to `.git/info/exclude` (local-only; `.gitignore` is never touched). Don't edit `.gitignore` for it. If the user wants tickets committed, tell them to remove that line from `.git/info/exclude`.

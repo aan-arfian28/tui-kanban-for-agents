@@ -4,6 +4,7 @@ import argparse, re, sys, datetime, subprocess
 from pathlib import Path
 
 DIR = Path.cwd() / ".tickets"
+ARCHIVE = DIR / "archive"
 PRIO = {"high": 0, "med": 1, "low": 2}
 STATUSES = ["todo", "doing", "blocked", "done"]
 
@@ -22,9 +23,16 @@ def write(path, meta, body):
 def all_tickets():
     return sorted(DIR.glob("TKT-*.md")) if DIR.exists() else []
 
-def find(tid):
+def archived_tickets():
+    return sorted(ARCHIVE.glob("TKT-*.md")) if ARCHIVE.exists() else []
+
+def find(tid, archived_ok=False):
     for p in all_tickets():
         if p.name.startswith(tid.upper() + "-"): return p
+    for p in archived_tickets():
+        if p.name.startswith(tid.upper() + "-"):
+            if archived_ok: return p
+            sys.exit(f"{tid.upper()} is archived")
     sys.exit(f"Ticket {tid} not found")
 
 def git_exclude():
@@ -45,7 +53,7 @@ def git_exclude():
 def cmd_new(a):
     DIR.mkdir(exist_ok=True)
     git_exclude()
-    nums = [int(p.name[4:7]) for p in all_tickets()]
+    nums = [int(p.name[4:7]) for p in all_tickets() + archived_tickets()]
     tid = f"TKT-{max(nums, default=0) + 1:03d}"
     slug = re.sub(r"[^a-z0-9]+", "-", a.title.lower()).strip("-")[:40]
     status = "todo"
@@ -61,20 +69,41 @@ def cmd_new(a):
 def line(meta): return f"{meta['id']}  [{meta['status']:<7}] ({meta['priority']:<4}) {meta['title']}" + (f"  deps:{meta['deps']}" if meta.get('deps') else "")
 
 def cmd_list(a):
-    rows = [parse(p) for p in all_tickets()]
-    rows = [(m, b) for m, b in rows if a.status == "all" or m["status"] == a.status or (a.status is None and m["status"] != "done")]
+    rows = [parse(p) for p in (archived_tickets() if a.status == "archived" else all_tickets())]
+    rows = [(m, b) for m, b in rows if a.status in ("all", "archived") or m["status"] == a.status or (a.status is None and m["status"] != "done")]
     count = lambda body: f"  questions:{len(open_questions(body))}" if open_questions(body) else ""
     print("\n".join(line(m) + count(b) for m, b in rows) or "No tickets.")
 
 def cmd_next(a):
     metas = [parse(p)[0] for p in all_tickets()]
-    done = {m["id"] for m in metas if m["status"] == "done"}
+    done = {m["id"] for m in metas if m["status"] == "done"} | {parse(p)[0]["id"] for p in archived_tickets()}
     ready = [m for m in metas if m["status"] == "todo" and all(d in done for d in m["deps"].split(",") if d)]
     if not ready: return print("Nothing ready.")
     ready.sort(key=lambda m: (PRIO.get(m["priority"], 1), m["id"]))
     print(line(ready[0]))
 
-def cmd_show(a): print(find(a.id).read_text())
+def cmd_show(a): print(find(a.id, archived_ok=True).read_text())
+
+def cmd_archive(a):
+    """Move done tickets out of the way. A parent and its children always move together."""
+    paths = {parse(p)[0]["id"]: p for p in all_tickets()}
+    metas = {tid: parse(p)[0] for tid, p in paths.items()}
+    parent = lambda tid: metas[tid].get("parent", "").upper()
+    def family(tid, seen=()):
+        kids = [k for k in metas if parent(k) == tid and k not in (tid, *seen)]
+        return [tid] + [x for k in kids for x in family(k, (*seen, tid))]
+    ready = lambda tid: all(metas[t]["status"] == "done" for t in family(tid))
+    if a.ids:
+        chosen = [parse(find(i))[0]["id"] for i in a.ids]
+        for tid in chosen:
+            if parent(tid) in metas and parent(tid) not in chosen: sys.exit(f"{tid} is archived together with its parent {parent(tid)}")
+            if not ready(tid): sys.exit(f"{tid} not archived: it or one of its children is not done")
+    else:
+        chosen = [tid for tid in metas if parent(tid) not in metas and ready(tid)]
+    moving = sorted({t for tid in chosen for t in family(tid)})
+    if moving: ARCHIVE.mkdir(exist_ok=True)
+    for tid in moving: paths[tid].rename(ARCHIVE / paths[tid].name)
+    print(f"Archived {', '.join(moving)}" if moving else "Nothing to archive.")
 
 def update(tid, status=None, log=None, by=None):
     p = find(tid); meta, body = parse(p)
@@ -161,7 +190,7 @@ def main():
     n.add_argument("-d", "--desc"); n.add_argument("-a", "--accept", action="append"); n.add_argument("--deps")
     n.add_argument("-P", "--parent", help="parent ticket id; child starts at the parent's current status")
     n.set_defaults(f=cmd_new)
-    l = sp.add_parser("list"); l.add_argument("--status", choices=STATUSES + ["all"]); l.set_defaults(f=cmd_list)
+    l = sp.add_parser("list"); l.add_argument("--status", choices=STATUSES + ["all", "archived"]); l.set_defaults(f=cmd_list)
     sp.add_parser("next").set_defaults(f=cmd_next)
     s = sp.add_parser("show"); s.add_argument("id"); s.set_defaults(f=cmd_show)
     st = sp.add_parser("start"); st.add_argument("id"); st.add_argument("-b", "--by"); st.set_defaults(f=lambda a: update(a.id, "doing", "started", a.by))
@@ -174,6 +203,7 @@ def main():
     q = sp.add_parser("ask"); q.add_argument("id"); q.add_argument("text"); q.add_argument("-b", "--by"); q.set_defaults(f=cmd_ask)
     an = sp.add_parser("answer"); an.add_argument("id"); an.add_argument("number", type=int); an.add_argument("text")
     an.add_argument("-b", "--by"); an.set_defaults(f=cmd_answer)
+    ar = sp.add_parser("archive"); ar.add_argument("ids", nargs="*"); ar.set_defaults(f=cmd_archive)
     a = ap.parse_args(); a.f(a)
 
 if __name__ == "__main__": main()
