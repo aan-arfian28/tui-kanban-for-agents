@@ -20,12 +20,11 @@ If the user asked to update, run `git -C <repo> pull --ff-only` first.
 
 ## 1. Ask the user
 
-Ask both in one message, and skip what they already answered:
+Unless they already said: should you commit automatically after each
+finished ticket? Never assume yes. It does not include pushing.
 
-- **Project:** which project is this for? Assume the current one, unless
-  you are running in `<repo>` itself: then ask for the project's path.
-- **Commits:** commit automatically after each finished ticket? Never
-  assume yes. It does not include pushing.
+The project to set up is the current one. Only if you are running in
+`<repo>` itself, also ask which project they mean.
 
 ## 2. Install the viewer
 

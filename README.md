@@ -27,24 +27,28 @@ ticket boards:
 
 ## Setup
 
-Clone this repo somewhere permanent, open your coding agent (Claude
-Code, Codex, Gemini CLI, or Copilot CLI) in it, and ask:
+Open your coding agent (Claude Code, Codex, Gemini CLI, or Copilot CLI)
+in the project where you want to use tickets, and ask:
 
-> Read `skill/tickets-setup/SKILL.md` in this repo and follow it.
+> Clone https://github.com/aan-arfian28/tui-kanban-for-agents to
+> `~/tui-kanban-for-agents` if it isn't there yet, then read
+> `skill/tickets-setup/SKILL.md` in it and follow it for this project.
 
-It installs `tickets-tui` and the skills once for your machine. Then it
-asks which project to set up and whether to commit after each finished
-ticket, and adds a short rule to that project's `CLAUDE.md`, `AGENTS.md`,
-or `GEMINI.md` so your agent uses tickets there in every session. Start a
-new session in the project afterwards.
+The agent will:
 
-For each further project, open your agent there and ask it to "run
-tickets-setup". Do the same to update or repair a setup.
+1. Install `tickets-tui` and the skills, if your machine doesn't have
+   them yet.
+2. Ask whether to commit automatically after each finished ticket.
+3. Add a short rule to this project's `CLAUDE.md`, `AGENTS.md`, or
+   `GEMINI.md`, so it uses tickets here in every session.
 
-The rule is an instruction, not a hard guarantee: an agent can still miss
-it now and then. If it does, just tell it to use tickets.
+Then start a new session and work as usual. Keep the cloned folder: the
+install links to it.
 
-To set things up by hand, follow the steps in
+For another project, open your agent there and say "run tickets-setup".
+
+The rule is an instruction, not a guarantee. If the agent skips tickets,
+just tell it to use them. To set things up by hand, follow
 [`skill/tickets-setup/SKILL.md`](skill/tickets-setup/SKILL.md) yourself.
 
 ## tickets-tui
@@ -67,7 +71,7 @@ From this repo:
 pipx install .
 ```
 
-or, for an editable/dev install:
+or, for an editable/dev install (so you can mod it yourself!!):
 
 ```bash
 pip install --user -e .
