@@ -85,13 +85,38 @@ def update(tid, status=None, log=None, by=None):
     write(p, meta, body)
     print(f"{meta['id']} -> {meta['status']}")
 
+def criteria(body):
+    """Acceptance criteria as (start of its checkbox mark in body, is checked, text)."""
+    m = re.search(r"^## Acceptance criteria\n(.*?)(?=^## |\Z)", body, re.S | re.M)
+    if not m: return []
+    return [(m.start(1) + c.start(1), c.group(1) == "x", c.group(2))
+            for c in re.finditer(r"^- \[([ x])\] (.*)$", m.group(1), re.M)]
+
+def cmd_check(a):
+    p = find(a.id); meta, body = parse(p); items = criteria(body)
+    bad = [str(n) for n in a.numbers if not 1 <= n <= len(items)]
+    if bad: sys.exit(f"{meta['id']} has {len(items)} criteria, no number {', '.join(bad)}")
+    for n in a.numbers:
+        i = items[n - 1][0]
+        body = body[:i] + (" " if a.undo else "x") + body[i + 1:]
+    meta["updated"] = now()
+    write(p, meta, body)
+    for n, (_, checked, text) in enumerate(criteria(body), 1): print(f"{n}. [{'x' if checked else ' '}] {text}")
+
 def cmd_done(a):
     tid = parse(find(a.id))[0]["id"]
     metas = [parse(p)[0] for p in all_tickets()]
     still_open = [m for m in metas if m.get("parent", "").upper() == tid and m["id"] != tid and m["status"] != "done"]
     if still_open:
         sys.exit(f"{tid} not closed: finish its open children first\n" + "\n".join(line(m) for m in still_open))
-    update(a.id, "done", f"DONE: {a.summary}".strip(), a.by)
+    # "(define)" is the placeholder `new` writes when no criteria were given
+    unchecked = [(n, text) for n, (_, checked, text) in enumerate(criteria(parse(find(a.id))[1]), 1)
+                 if not checked and text != "(define)"]
+    if unchecked and not a.force:
+        sys.exit(f"{tid} not closed: these criteria are unchecked (tick them with `check {tid} <number>`)\n"
+                 + "\n".join(f"{n}. {text}" for n, text in unchecked))
+    forced = f" (forced, unchecked: {', '.join(str(n) for n, _ in unchecked)})" if unchecked else ""
+    update(a.id, "done", f"DONE: {a.summary}".strip() + forced, a.by)
 
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
@@ -104,7 +129,10 @@ def main():
     s = sp.add_parser("show"); s.add_argument("id"); s.set_defaults(f=cmd_show)
     st = sp.add_parser("start"); st.add_argument("id"); st.add_argument("-b", "--by"); st.set_defaults(f=lambda a: update(a.id, "doing", "started", a.by))
     b = sp.add_parser("block"); b.add_argument("id"); b.add_argument("reason"); b.add_argument("-b", "--by"); b.set_defaults(f=lambda a: update(a.id, "blocked", f"BLOCKED: {a.reason}", a.by))
-    d = sp.add_parser("done"); d.add_argument("id"); d.add_argument("summary", nargs="?", default=""); d.add_argument("-b", "--by"); d.set_defaults(f=cmd_done)
+    d = sp.add_parser("done"); d.add_argument("id"); d.add_argument("summary", nargs="?", default=""); d.add_argument("-b", "--by"); d.add_argument("--force", action="store_true", help="close even with unchecked criteria")
+    d.set_defaults(f=cmd_done)
+    c = sp.add_parser("check"); c.add_argument("id"); c.add_argument("numbers", nargs="+", type=int)
+    c.add_argument("--undo", action="store_true"); c.set_defaults(f=cmd_check)
     no = sp.add_parser("note"); no.add_argument("id"); no.add_argument("text"); no.add_argument("-b", "--by"); no.set_defaults(f=lambda a: update(a.id, None, a.text, a.by))
     a = ap.parse_args(); a.f(a)
 

@@ -58,6 +58,10 @@ The board updates by itself about once a second.
 
 When a ticket turns out bigger than expected, the agent can split it into child tickets. They appear under their parent, finished ones are marked `✓`, and the parent shows a count such as `(1/3 done)`. A parent can't be closed until all of its children are done.
 
+### Acceptance criteria
+
+Each ticket lists what must be true before it counts as done. The agent ticks these off as it verifies them, and can't close the ticket while any are left, unless you agree to force it.
+
 ## What's inside
 
 | Part | What it does |

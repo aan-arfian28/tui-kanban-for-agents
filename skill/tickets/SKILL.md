@@ -19,7 +19,8 @@ Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project
 | `show TKT-001` | Print full ticket |
 | `start TKT-001 [-b "actor"]` | todo → doing |
 | `block TKT-001 "reason" [-b "actor"]` | → blocked, appends reason |
-| `done TKT-001 ["summary"] [-b "actor"]` | → done, appends summary |
+| `check TKT-001 1 2 [--undo]` | Tick (or untick) acceptance criteria by number |
+| `done TKT-001 ["summary"] [-b "actor"] [--force]` | → done, appends summary; refused while criteria are unchecked |
 | `note TKT-001 "text" [-b "actor"]` | Append a progress note |
 
 ## Workflow for an agent
@@ -27,7 +28,7 @@ Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project
 1. `list` to see the board; `next` to choose work. If the user gave a goal with no tickets, break it into small tickets first (each finishable in one sitting, with checkable acceptance criteria).
 2. `start <id>` before touching code. Only one ticket `doing` at a time unless the user says otherwise.
 3. Work; `note` meaningful decisions or findings.
-4. Verify every acceptance criterion (run tests/commands) before `done`. Put what was changed and how it was verified in the summary.
+4. Verify every acceptance criterion (run tests/commands) and `check` it off as you do, then `done`. Put what was changed and how it was verified in the summary.
 5. If stuck on something only the user can resolve, `block` with a specific reason and move to `next`.
 
 ## Sub-tasks (`-P`/`--parent`)
@@ -57,7 +58,7 @@ mismatch you didn't expect.
   viewer like `tickets-tui` displays it verbatim. Leave it off only
   when a human is running the command themselves from their own
   shell, not through an agent.
-- Don't mark `done` unless acceptance criteria are actually verified.
+- Only `check` a criterion you actually verified. Use `done --force` only when the user agrees to drop the unchecked ones; it is recorded in the log.
 - Don't delete tickets; close or note them.
 - Keep titles imperative and short ("Add login rate limit"). Put detail in description.
 - Don't invent scope: new discovered work becomes a new ticket, not an expansion of the current one.
