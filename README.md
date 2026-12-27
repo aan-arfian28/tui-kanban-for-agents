@@ -64,7 +64,7 @@ When a ticket turns out bigger than expected, the agent can split it into child 
 
 ### Alerts
 
-While the board is open, every change pops up in the corner for 5 seconds: blue for done, yellow for a question or a forced close, red for blocked or invalid, green for the rest. Click one to close it.
+While the board is open, every change pops up in the corner for 5 seconds: blue for done, yellow for a question or a forced close, red for blocked, invalid, or deleted, green for the rest. Click one to close it.
 
 When a ticket that isn't a sub-task becomes done or blocked, you also get a desktop notification (Linux with `notify-send`, macOS, and Windows).
 

@@ -91,7 +91,8 @@ def find_changes(old: dict[str, Ticket], new: dict[str, Ticket], archived: set[s
             else:
                 changes.append(Change("info", f"{tid} created", ticket.title))
         elif tid not in new:
-            changes.append(Change("info", f"{tid} {'archived' if tid in archived else 'removed'}", old[tid].title))
+            level, what = ("info", "archived") if tid in archived else ("bad", "removed")
+            changes.append(Change(level, f"{tid} {what}", old[tid].title))
         elif old[tid] != new[tid]:
             changes.append(_describe(old[tid], new[tid]))
     return changes
