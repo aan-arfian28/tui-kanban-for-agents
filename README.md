@@ -85,6 +85,7 @@ Good to know:
 - Tickets are plain markdown files in `.tickets/`. In a git repo they stay out of your commits by default.
 - The board only reads them, with one exception: if a child and its parent have conflicting statuses, it adds a warning to the child's log so your agent notices.
 - When DONE gets long, ask your agent to archive finished tickets. They move to `.tickets/archive/`, nothing is deleted.
+- Scripts can read tickets with `tickets.py list`, `next`, or `show` and `--json`.
 - Other tools can write tickets too. See the [ticket file format](docs/ticket-format.md).
 
 ## Development

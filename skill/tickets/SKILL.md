@@ -26,6 +26,8 @@ Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project
 | `ask TKT-001 "question" [-b "actor"]` | Record a question for the user; the ticket gets a `?` on the board |
 | `answer TKT-001 1 "text" [-b "actor"]` | Record the answer to question 1 |
 
+Add `--json` to `list`, `next`, or `show` for output meant for scripts.
+
 ## Workflow for an agent
 
 1. `list` to see the board; `next` to choose work. If the user gave a goal with no tickets, break it into small tickets first (each finishable in one sitting, with checkable acceptance criteria).

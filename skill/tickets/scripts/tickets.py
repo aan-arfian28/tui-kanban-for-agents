@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """File-based tickets for AI agents. Stdlib only. Tickets live in ./.tickets/TKT-NNN-slug.md"""
-import argparse, re, sys, datetime, subprocess
+import argparse, json, re, sys, datetime, subprocess
 from pathlib import Path
 
 DIR = Path.cwd() / ".tickets"
@@ -68,21 +68,42 @@ def cmd_new(a):
 
 def line(meta): return f"{meta['id']}  [{meta['status']:<7}] ({meta['priority']:<4}) {meta['title']}" + (f"  deps:{meta['deps']}" if meta.get('deps') else "")
 
+def print_json(data): print(json.dumps(data, indent=2, ensure_ascii=False))
+
+def as_dict(meta, body):
+    return {**{k: meta.get(k, "") for k in ("id", "title", "status", "priority")},
+            "deps": [d.strip() for d in meta.get("deps", "").split(",") if d.strip()],
+            "parent": meta.get("parent") or None, "created": meta.get("created", ""), "updated": meta.get("updated", ""),
+            "open_questions": len(open_questions(body))}
+
 def cmd_list(a):
     rows = [parse(p) for p in (archived_tickets() if a.status == "archived" else all_tickets())]
     rows = [(m, b) for m, b in rows if a.status in ("all", "archived") or m["status"] == a.status or (a.status is None and m["status"] != "done")]
+    if a.json: return print_json([as_dict(m, b) for m, b in rows])
     count = lambda body: f"  questions:{len(open_questions(body))}" if open_questions(body) else ""
     print("\n".join(line(m) + count(b) for m, b in rows) or "No tickets.")
 
 def cmd_next(a):
     metas = [parse(p)[0] for p in all_tickets()]
     done = {m["id"] for m in metas if m["status"] == "done"} | {parse(p)[0]["id"] for p in archived_tickets()}
-    ready = [m for m in metas if m["status"] == "todo" and all(d in done for d in m["deps"].split(",") if d)]
-    if not ready: return print("Nothing ready.")
+    ready = [m for m in metas if m["status"] == "todo" and all(d.strip() in done for d in m["deps"].split(",") if d.strip())]
+    if not ready: return print_json(None) if a.json else print("Nothing ready.")
     ready.sort(key=lambda m: (PRIO.get(m["priority"], 1), m["id"]))
+    if a.json: return print_json(as_dict(*parse(find(ready[0]["id"]))))
     print(line(ready[0]))
 
-def cmd_show(a): print(find(a.id, archived_ok=True).read_text())
+def section(body, heading):
+    m = re.search(rf"^## {heading}\n(.*?)(?=^## |\Z)", body, re.S | re.M)
+    return m.group(1).strip() if m else ""
+
+def cmd_show(a):
+    p = find(a.id, archived_ok=True)
+    if not a.json: return print(p.read_text())
+    meta, body = parse(p)
+    items = lambda heading: [l[2:] for l in section(body, heading).splitlines() if l.startswith("- ")]
+    print_json({**as_dict(meta, body), "description": section(body, "Description"),
+                "criteria": [{"text": t, "checked": c} for _, c, t in criteria(body)],
+                "questions": items("Questions"), "log": items("Log")})
 
 def cmd_archive(a):
     """Move done tickets out of the way. A parent and its children always move together."""
@@ -190,9 +211,9 @@ def main():
     n.add_argument("-d", "--desc"); n.add_argument("-a", "--accept", action="append"); n.add_argument("--deps")
     n.add_argument("-P", "--parent", help="parent ticket id; child starts at the parent's current status")
     n.set_defaults(f=cmd_new)
-    l = sp.add_parser("list"); l.add_argument("--status", choices=STATUSES + ["all", "archived"]); l.set_defaults(f=cmd_list)
-    sp.add_parser("next").set_defaults(f=cmd_next)
-    s = sp.add_parser("show"); s.add_argument("id"); s.set_defaults(f=cmd_show)
+    l = sp.add_parser("list"); l.add_argument("--status", choices=STATUSES + ["all", "archived"]); l.add_argument("--json", action="store_true"); l.set_defaults(f=cmd_list)
+    nx = sp.add_parser("next"); nx.add_argument("--json", action="store_true"); nx.set_defaults(f=cmd_next)
+    s = sp.add_parser("show"); s.add_argument("id"); s.add_argument("--json", action="store_true"); s.set_defaults(f=cmd_show)
     st = sp.add_parser("start"); st.add_argument("id"); st.add_argument("-b", "--by"); st.set_defaults(f=lambda a: update(a.id, "doing", "started", a.by))
     b = sp.add_parser("block"); b.add_argument("id"); b.add_argument("reason"); b.add_argument("-b", "--by"); b.set_defaults(f=lambda a: update(a.id, "blocked", f"BLOCKED: {a.reason}", a.by))
     d = sp.add_parser("done"); d.add_argument("id"); d.add_argument("summary", nargs="?", default=""); d.add_argument("-b", "--by"); d.add_argument("--force", action="store_true", help="close even with unchecked criteria")
