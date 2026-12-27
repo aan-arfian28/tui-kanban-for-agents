@@ -1,6 +1,6 @@
 # tui-kanban-for-agents
 
-![tickets-tui showing a four-column ticket board, with two sub-tasks nested under their parent and the selected ticket's details below](docs/images/screenshot.png)
+![tickets-tui showing a four-column ticket board, with sub-tasks nested under their parent, one marked done and one selected and expanded, and the selected ticket's details below](docs/images/screenshot.png)
 
 Three small pieces that go together for running and watching AI-agent
 ticket boards:
@@ -88,7 +88,7 @@ and its first ticket appear.
 | Key | Action |
 |---|---|
 | Tab / Shift+Tab | Move focus to the next / previous card |
-| Enter | Select the focused card and show its details |
+| Enter, or click | Select the card and show its details; a child card also expands |
 | q | Quit |
 
 The detail panel at the bottom scrolls independently (mouse wheel or
@@ -147,25 +147,31 @@ part of the line; `tickets-tui` doesn't parse or require it.
 
 A ticket can declare `parent: TKT-001` in its frontmatter (the
 `tickets` skill's `new` command sets this with `-P TKT-001`, and starts
-the new ticket at the parent's current status). The rule: a child's
-status must always equal its parent's. When that holds, `tickets-tui`
-shows the hierarchy clearly:
+the new ticket at the parent's current status). The rules:
 
-- The child card sits directly under its parent card, joined to it by a
-  tree line (`├──` / `└──`), in whichever status column they both
-  currently sit in.
-- The parent card shows a `(x/y done)` rollup of its direct children.
-- Every child card shows a `↓ TKT-001`-style badge back to its parent,
-  whether or not it ends up indented (a parent and child that have
-  drifted into different status columns — see next — still each show
-  up, just not nested together).
+- A child can be `done` before its parent.
+- A parent should only be `done` once all of its children are.
+- Otherwise, a child's status must equal its parent's.
 
-If a child's status ever stops matching its parent's (someone updated
-one side and not the other), `tickets-tui` is no longer purely
-read-only: on its next refresh it appends an `INVALID: status '...'
-differs from parent TKT-001 ('...') — by tickets-tui` line to the
-mismatched child's own `## Log`, so whoever (or whatever agent) reads
-that ticket next sees the mistake. This is idempotent — it won't
+`tickets-tui` shows the hierarchy like this:
+
+- Children sit directly under their parent card, joined to it by a tree
+  line (`├──` / `└──`). Each shows only its priority and title until you
+  select it, which expands it into a full card.
+- A finished child stays under its open parent, dimmed and marked `✓`,
+  and counts towards the parent's column rather than DONE. It moves to
+  DONE together with the parent.
+- The parent card shows a `(x/y done)` count of its direct children.
+- A child that breaks the rules above gets a card of its own in its own
+  status column, with a `↓ TKT-001` badge naming its parent. So does a
+  child of a child, since nesting is one level deep.
+
+If a child's status breaks those rules (someone updated one side and not
+the other), `tickets-tui` is no longer purely read-only: on its next
+refresh it appends an `INVALID: status '...' differs from parent TKT-001
+('...') — by tickets-tui` line to the mismatched child's own `## Log`,
+so whoever (or whatever agent) reads that ticket next sees the mistake.
+This is idempotent — it won't
 duplicate the alert on every poll, only when the mismatch is new or has
 changed — and it's the only thing `tickets-tui` ever writes; it still
 never touches frontmatter, deletes anything, or edits any other file.

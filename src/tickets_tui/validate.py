@@ -11,6 +11,11 @@ def _now() -> str:
     return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 
 
+def in_sync(child: Ticket, parent: Ticket) -> bool:
+    """A child may finish before its parent; otherwise their statuses must match."""
+    return child.status in (parent.status, "done")
+
+
 def find_mismatches(board: dict[str, list[Ticket]]) -> list[tuple[Ticket, str]]:
     by_id = index_by_id(board)
     mismatches = []
@@ -21,7 +26,7 @@ def find_mismatches(board: dict[str, list[Ticket]]) -> list[tuple[Ticket, str]]:
             parent = by_id.get(ticket.parent)
             if parent is None:
                 continue
-            if ticket.status != parent.status:
+            if not in_sync(ticket, parent):
                 mismatches.append((ticket, parent.status))
     return mismatches
 

@@ -34,10 +34,14 @@ Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project
 
 If a ticket turns out bigger than expected mid-work, split it into
 child tickets instead of silently growing its scope: `new "Sub-task"
--P TKT-001`. A child's status must always equal its parent's status —
-when you move either one (`start`/`block`/`done`), move the other side
-too (parent, and every sibling child) in the same step so they stay in
-sync. Don't leave a parent or a child behind in a stale status.
+-P TKT-001`.
+
+- Mark each child `done` as soon as it is finished and verified, even
+  while its parent is still open.
+- Mark the parent `done` only after every child is `done`.
+- Otherwise a child's status must equal its parent's: when you `start`
+  or `block` the parent, do the same to every child that isn't `done`,
+  and the other way round.
 
 If they ever do drift out of sync, `tickets-tui` notices on its next
 refresh and appends an `INVALID:` line to the out-of-sync child's own

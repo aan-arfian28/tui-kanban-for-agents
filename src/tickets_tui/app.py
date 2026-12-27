@@ -2,11 +2,30 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Label, Static
 
-from tickets_tui.parser import STATUSES, Ticket, find_tickets_dir, index_by_id, load_board
-from tickets_tui.validate import find_mismatches, write_mismatch_alert
+from tickets_tui.parser import PRIORITY_ORDER, STATUSES, Ticket, find_tickets_dir, index_by_id, load_board
+from tickets_tui.validate import find_mismatches, in_sync, write_mismatch_alert
 from tickets_tui.widgets import ChildRow, DetailPanel, TicketCard, TicketSelected
 
 COLUMN_IDS = {status: f"col-{status}" for status in STATUSES}
+
+
+def nested_children(board: dict[str, list[Ticket]]) -> dict[str, list[Ticket]]:
+    """Children to draw under each parent, by parent id.
+
+    Nesting is one level deep: a ticket whose parent could itself be nested
+    stays a card of its own, so no ticket is ever dropped from the board.
+    """
+    by_id = index_by_id(board)
+
+    def can_nest(ticket: Ticket) -> bool:
+        parent = by_id.get(ticket.parent)
+        return parent is not None and in_sync(ticket, parent)
+
+    nested: dict[str, list[Ticket]] = {}
+    for ticket in sorted(by_id.values(), key=lambda t: (PRIORITY_ORDER.get(t.priority, 1), t.id)):
+        if can_nest(ticket) and not can_nest(by_id[ticket.parent]):
+            nested.setdefault(ticket.parent, []).append(ticket)
+    return nested
 
 
 class TicketsTuiApp(App):
@@ -35,6 +54,14 @@ class TicketsTuiApp(App):
 
     .card.child {
         width: 1fr;
+    }
+
+    .card.compact {
+        border: none;
+    }
+
+    .card.done {
+        text-opacity: 50%;
     }
 
     ChildRow {
@@ -87,6 +114,10 @@ class TicketsTuiApp(App):
     def on_ticket_selected(self, message: TicketSelected) -> None:
         self.selected_id = message.ticket.id
         self.query_one(DetailPanel).update_ticket(message.ticket)
+        for row in self.query(ChildRow):
+            expanded = row.card.ticket.id == self.selected_id
+            if row.card.expanded != expanded:
+                row.set_expanded(expanded)
 
     async def poll_and_refresh(self) -> None:
         tickets_dir = find_tickets_dir()
@@ -115,44 +146,32 @@ class TicketsTuiApp(App):
                         break
 
     async def render_board(self, board: dict[str, list[Ticket]], empty_message: str = "(empty)") -> None:
-        by_id = index_by_id(board)
+        children = nested_children(board)
+        nested_ids = {child.id for group in children.values() for child in group}
+        tickets_by_parent = [t.parent for tickets in board.values() for t in tickets]
+        done_by_parent = [t.parent for t in board["done"]]
+
         for status in STATUSES:
             column = self.query_one(f"#{COLUMN_IDS[status]}")
             await column.remove_children()
-            tickets = board[status]
-            self.query_one(f"#header-{status}", Label).update(
-                f"{status.upper()} ({len(tickets)})"
-            )
+            tickets = [t for t in board[status] if t.id not in nested_ids]
+            shown = len(tickets) + sum(len(children.get(t.id, [])) for t in tickets)
+            self.query_one(f"#header-{status}", Label).update(f"{status.upper()} ({shown})")
             if not tickets:
                 await column.mount(Static(empty_message, classes="placeholder"))
                 continue
 
-            ids_here = {t.id for t in tickets}
-            nested_child_ids = set()
             for ticket in tickets:
-                parent = by_id.get(ticket.parent) if ticket.parent else None
-                parent_is_top_level_here = (
-                    parent is not None
-                    and parent.id in ids_here
-                    and not (parent.parent and parent.parent in ids_here)
-                )
-                if parent_is_top_level_here:
-                    nested_child_ids.add(ticket.id)
-
-            for ticket in tickets:
-                if ticket.id in nested_child_ids:
-                    continue
-                children_here = [t for t in tickets if t.id in nested_child_ids and t.parent == ticket.id]
-                rollup = (
-                    f"({sum(1 for c in children_here if c.status == 'done')}/{len(children_here)} done)"
-                    if children_here
-                    else ""
-                )
+                total = tickets_by_parent.count(ticket.id)
+                rollup = f"({done_by_parent.count(ticket.id)}/{total} done)" if total else ""
+                group = children.get(ticket.id, [])
                 card = TicketCard(ticket, rollup=rollup)
-                card.set_class(bool(children_here), "has-children")
+                card.set_class(bool(group), "has-children")
                 await column.mount(card)
-                for child in children_here:
-                    await column.mount(ChildRow(child, last=child is children_here[-1]))
+                for child in group:
+                    await column.mount(
+                        ChildRow(child, last=child is group[-1], expanded=child.id == self.selected_id)
+                    )
 
 
 def main() -> None:
