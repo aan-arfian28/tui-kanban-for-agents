@@ -69,16 +69,24 @@ to see changes.
 
 ### Install
 
-From this repo:
+From this repo, as an editable install (so you can mod it yourself!!):
 
 ```bash
-pipx install .
+pipx install -e .
 ```
 
-or, for an editable/dev install (so you can mod it yourself!!):
+or with pip, if your system allows it (many Linux distros block this with
+an `externally-managed-environment` error):
 
 ```bash
 pip install --user -e .
+```
+
+An editable install runs straight from this folder, so keep it where it
+is. For a separate copy that doesn't depend on the folder:
+
+```bash
+pipx install .
 ```
 
 ### Usage
