@@ -30,6 +30,18 @@ def nested_children(board: dict[str, list[Ticket]]) -> dict[str, list[Ticket]]:
     return nested
 
 
+def dep_note(ticket: Ticket, by_id: dict[str, Ticket]) -> str:
+    """Whether a todo ticket can be started, or empty if it depends on nothing."""
+    if ticket.status != "todo" or not ticket.deps:
+        return ""
+    waiting = [
+        dep if dep in by_id else f"{dep} (missing)"
+        for dep in ticket.deps
+        if dep not in by_id or by_id[dep].status != "done"
+    ]
+    return f"waits for {', '.join(waiting)}" if waiting else "ready"
+
+
 class TicketsTuiApp(App):
     BINDINGS = [("q", "quit", "Quit")]
 
@@ -193,6 +205,7 @@ class TicketsTuiApp(App):
                 card.focus()
 
     async def render_board(self, board: dict[str, list[Ticket]], empty_message: str = "(empty)") -> None:
+        by_id = index_by_id(board)
         children = nested_children(board)
         nested_ids = {child.id for group in children.values() for child in group}
         tickets_by_parent = [t.parent for tickets in board.values() for t in tickets]
@@ -212,9 +225,9 @@ class TicketsTuiApp(App):
                 total = tickets_by_parent.count(ticket.id)
                 rollup = f"({done_by_parent.count(ticket.id)}/{total} done)" if total else ""
                 group = children.get(ticket.id, [])
-                await column.mount(TicketCard(ticket, rollup=rollup))
+                await column.mount(TicketCard(ticket, rollup=rollup, dep_note=dep_note(ticket, by_id)))
                 for child in group:
-                    await column.mount(ChildRow(child, last=child is group[-1]))
+                    await column.mount(ChildRow(child, last=child is group[-1], dep_note=dep_note(child, by_id)))
 
         self.apply_selection()
 

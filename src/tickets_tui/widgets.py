@@ -26,8 +26,11 @@ class ChildrenToggled(Message):
 class TicketCard(Static):
     can_focus = True
 
-    def __init__(self, ticket: Ticket, indent: bool = False, rollup: str = "", expanded: bool = True) -> None:
+    def __init__(
+        self, ticket: Ticket, indent: bool = False, rollup: str = "", expanded: bool = True, dep_note: str = ""
+    ) -> None:
         self.ticket = ticket
+        self.dep_note = dep_note
         self.rollup = rollup
         self.children_marker = ""
         self.expanded = expanded
@@ -47,6 +50,8 @@ class TicketCard(Static):
         lines = [f"{mark}{ticket.id} [{ticket.priority}]", ticket.title]
         if ticket.parent:
             lines.append(f"↓ {ticket.parent}")
+        if self.dep_note:
+            lines.append(self.dep_note)
         text = Content("\n".join(lines))
         if self.rollup:
             rollup = Content(self.children_marker + self.rollup)
@@ -95,8 +100,8 @@ class TreeConnector(Widget):
 
 
 class ChildRow(Horizontal):
-    def __init__(self, ticket: Ticket, last: bool) -> None:
-        self.card = TicketCard(ticket, indent=True, expanded=False)
+    def __init__(self, ticket: Ticket, last: bool, dep_note: str = "") -> None:
+        self.card = TicketCard(ticket, indent=True, expanded=False, dep_note=dep_note)
         self.connector = TreeConnector(self.card, last)
         super().__init__(classes="last" if last else "")
 

@@ -46,7 +46,7 @@ def parse_ticket_file(path: Path) -> Ticket | None:
         )
         body = m.group(2)
 
-        deps = [d for d in meta.get("deps", "").split(",") if d]
+        deps = [d.strip() for d in meta.get("deps", "").split(",") if d.strip()]
 
         sections = _sections(body)
         section_map = dict(sections)
