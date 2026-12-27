@@ -162,6 +162,9 @@ the new ticket at the parent's current status). The rules:
 - A finished child stays under its open parent, dimmed and marked `✓`,
   and counts towards the parent's column rather than DONE. It moves to
   DONE together with the parent.
+- Once the parent is `done`, its children are hidden to save space.
+  Select the parent to list them (`▸` turns into `▾`); selecting any
+  other ticket hides them again.
 - The parent card shows a `(x/y done)` count of its direct children.
 - A child that breaks the rules above gets a card of its own in its own
   status column, with a `↓ TKT-001` badge naming its parent. So does a

@@ -114,10 +114,30 @@ class TicketsTuiApp(App):
     def on_ticket_selected(self, message: TicketSelected) -> None:
         self.selected_id = message.ticket.id
         self.query_one(DetailPanel).update_ticket(message.ticket)
+        self.apply_selection()
+
+    def apply_selection(self) -> None:
+        """Expand the selected child, and list a done parent's children only while in use."""
+        rows_by_parent: dict[str, list[ChildRow]] = {}
         for row in self.query(ChildRow):
+            rows_by_parent.setdefault(row.card.ticket.parent, []).append(row)
             expanded = row.card.ticket.id == self.selected_id
             if row.card.expanded != expanded:
                 row.set_expanded(expanded)
+
+        for card in self.query(TicketCard):
+            rows = rows_by_parent.get(card.ticket.id)
+            if not rows:
+                continue
+            collapsible = card.ticket.status == "done"
+            is_open = not collapsible or self.selected_id in (
+                card.ticket.id, *(row.card.ticket.id for row in rows)
+            )
+            card.set_class(is_open, "has-children")
+            if collapsible:
+                card.set_children_open(is_open)
+            for row in rows:
+                row.display = is_open
 
     async def poll_and_refresh(self) -> None:
         tickets_dir = find_tickets_dir()
@@ -165,13 +185,11 @@ class TicketsTuiApp(App):
                 total = tickets_by_parent.count(ticket.id)
                 rollup = f"({done_by_parent.count(ticket.id)}/{total} done)" if total else ""
                 group = children.get(ticket.id, [])
-                card = TicketCard(ticket, rollup=rollup)
-                card.set_class(bool(group), "has-children")
-                await column.mount(card)
+                await column.mount(TicketCard(ticket, rollup=rollup))
                 for child in group:
-                    await column.mount(
-                        ChildRow(child, last=child is group[-1], expanded=child.id == self.selected_id)
-                    )
+                    await column.mount(ChildRow(child, last=child is group[-1]))
+
+        self.apply_selection()
 
 
 def main() -> None:

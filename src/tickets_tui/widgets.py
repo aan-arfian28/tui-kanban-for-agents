@@ -20,6 +20,7 @@ class TicketCard(Static):
     def __init__(self, ticket: Ticket, indent: bool = False, rollup: str = "", expanded: bool = True) -> None:
         self.ticket = ticket
         self.rollup = rollup
+        self.children_marker = ""
         self.expanded = expanded
         super().__init__(
             self._text(),
@@ -38,12 +39,16 @@ class TicketCard(Static):
         if ticket.parent:
             lines.append(f"↓ {ticket.parent}")
         if self.rollup:
-            lines.append(self.rollup)
+            lines.append(self.children_marker + self.rollup)
         return "\n".join(lines)
 
     def set_expanded(self, expanded: bool) -> None:
         self.expanded = expanded
         self.set_class(not expanded, "compact")
+        self.update(self._text())
+
+    def set_children_open(self, is_open: bool) -> None:
+        self.children_marker = "▾ " if is_open else "▸ "
         self.update(self._text())
 
     def on_key(self, event) -> None:
@@ -70,8 +75,8 @@ class TreeConnector(Widget):
 
 
 class ChildRow(Horizontal):
-    def __init__(self, ticket: Ticket, last: bool, expanded: bool = False) -> None:
-        self.card = TicketCard(ticket, indent=True, expanded=expanded)
+    def __init__(self, ticket: Ticket, last: bool) -> None:
+        self.card = TicketCard(ticket, indent=True, expanded=False)
         self.connector = TreeConnector(self.card, last)
         super().__init__(classes="last" if last else "")
 
