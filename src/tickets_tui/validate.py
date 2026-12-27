@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from tickets_tui.parser import STATUSES, FRONTMATTER_RE, Ticket, index_by_id
+from tickets_tui.parser import STATUSES, FRONTMATTER_RE, Ticket, index_by_id, read_text, save_text
 
 LAST_LOG_TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2} ")
 
@@ -48,9 +48,9 @@ def write_mismatch_alert(ticket: Ticket, parent_status: str) -> bool:
         if last == message:
             return False
 
-    text = ticket.path.read_text()
+    text = read_text(ticket.path)
     m = FRONTMATTER_RE.match(text)
     meta_block, body = m.group(1), m.group(2)
     new_body = body.rstrip("\n") + f"\n- {_now()} {message}\n"
-    ticket.path.write_text(f"---\n{meta_block}\n---\n{new_body}")
+    save_text(ticket.path, f"---\n{meta_block}\n---\n{new_body}")
     return True

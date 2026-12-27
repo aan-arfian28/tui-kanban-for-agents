@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,13 +40,36 @@ class Ticket:
         return sum(1 for kind, n in marks if kind == "Q" and ("A", n) not in marks)
 
 
+def read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig")
+
+
+def save_text(path: Path, text: str) -> None:
+    """Replace the file in one step, so an error or a crash can't leave it empty."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        for attempt in range(10):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:  # Windows: another program is reading the file right now
+                if attempt == 9:
+                    raise
+                time.sleep(0.05)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
 def _sections(body: str) -> list[tuple[str, str]]:
     return [(heading.strip(), content.strip()) for heading, content in SECTION_RE.findall(body)]
 
 
 def parse_ticket_file(path: Path) -> Ticket | None:
     try:
-        text = path.read_text()
+        text = read_text(path)
         m = FRONTMATTER_RE.match(text)
         if not m:
             return None

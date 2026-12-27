@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """File-based tickets for AI agents. Stdlib only. Tickets live in ./.tickets/TKT-NNN-slug.md"""
-import argparse, json, re, sys, datetime, subprocess
+import argparse, json, os, re, sys, datetime, subprocess, time
 from pathlib import Path
 
 DIR = Path.cwd() / ".tickets"
@@ -10,15 +10,30 @@ STATUSES = ["todo", "doing", "blocked", "done"]
 
 def now(): return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 
+def read(path): return path.read_text(encoding="utf-8-sig")
+
+def save(path, text):
+    """Replace the file in one step, so an error or a crash can't leave it empty."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f: f.write(text)
+        for attempt in range(10):
+            try: return os.replace(tmp, path)
+            except PermissionError:  # Windows: another program is reading the file right now
+                if attempt == 9: raise
+                time.sleep(0.05)
+    finally:
+        if tmp.exists(): tmp.unlink()
+
 def parse(path):
-    text = path.read_text()
+    text = read(path)
     m = re.match(r"---\n(.*?)\n---\n(.*)", text, re.S)
     meta = dict(l.split(": ", 1) for l in m.group(1).splitlines() if ": " in l)
     return meta, m.group(2)
 
 def write(path, meta, body):
     head = "\n".join(f"{k}: {v}" for k, v in meta.items())
-    path.write_text(f"---\n{head}\n---\n{body}")
+    save(path, f"---\n{head}\n---\n{body}")
 
 def all_tickets():
     return sorted(DIR.glob("TKT-*.md")) if DIR.exists() else []
@@ -39,13 +54,13 @@ def git_exclude():
     """If inside a git repo, locally ignore .tickets/ via .git/info/exclude (not .gitignore)."""
     try:
         r = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=DIR.parent,
-                           capture_output=True, text=True)
+                           capture_output=True, encoding="utf-8")
         if r.returncode != 0: return
         ex = (DIR.parent / r.stdout.strip()).resolve()
         ex.parent.mkdir(parents=True, exist_ok=True)
-        cur = ex.read_text() if ex.exists() else ""
+        cur = ex.read_text(encoding="utf-8") if ex.exists() else ""
         if ".tickets/" not in cur.splitlines():
-            ex.write_text(cur + ("" if cur.endswith("\n") or not cur else "\n") + ".tickets/\n")
+            ex.write_text(cur + ("" if cur.endswith("\n") or not cur else "\n") + ".tickets/\n", encoding="utf-8")
             print(f"Added .tickets/ to {ex} (local git exclude)")
     except (OSError, FileNotFoundError):
         pass
@@ -98,7 +113,7 @@ def section(body, heading):
 
 def cmd_show(a):
     p = find(a.id, archived_ok=True)
-    if not a.json: return print(p.read_text())
+    if not a.json: return print(read(p))
     meta, body = parse(p)
     items = lambda heading: [l[2:] for l in section(body, heading).splitlines() if l.startswith("- ")]
     print_json({**as_dict(meta, body), "description": section(body, "Description"),
@@ -206,6 +221,7 @@ def cmd_done(a):
     update(a.id, "done", f"DONE: {a.summary}".strip() + forced, a.by)
 
 def main():
+    for stream in (sys.stdout, sys.stderr): stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
     n = sp.add_parser("new"); n.add_argument("title"); n.add_argument("-p", "--priority", default="med", choices=PRIO)
     n.add_argument("-d", "--desc"); n.add_argument("-a", "--accept", action="append"); n.add_argument("--deps")
