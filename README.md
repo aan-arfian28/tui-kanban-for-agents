@@ -5,7 +5,7 @@
 > plan in ticket files the agent can return to, even in a new session,
 > and shows the progress on a live board.
 
-![tickets-tui showing a four-column ticket board, with sub-tasks nested under their parent, one marked done and one selected and expanded, and the selected ticket's details below](docs/images/screenshot.png)
+![tickets-tui updating live: an agent finishes sub-tasks and closes their parent, starts the next ticket and splits it into sub-tasks, and the finished sub-tasks are shown and hidden](docs/images/demo.gif)
 
 ## Setup
 
