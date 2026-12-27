@@ -4,7 +4,7 @@ from textual.widgets import Label, Static
 
 from tickets_tui.parser import STATUSES, Ticket, find_tickets_dir, index_by_id, load_board
 from tickets_tui.validate import find_mismatches, write_mismatch_alert
-from tickets_tui.widgets import DetailPanel, TicketCard, TicketSelected
+from tickets_tui.widgets import ChildRow, DetailPanel, TicketCard, TicketSelected
 
 COLUMN_IDS = {status: f"col-{status}" for status in STATUSES}
 
@@ -29,8 +29,26 @@ class TicketsTuiApp(App):
         background: $accent 30%;
     }
 
+    .card.has-children, .card.child {
+        margin: 0;
+    }
+
     .card.child {
-        margin-left: 2;
+        width: 1fr;
+    }
+
+    ChildRow {
+        height: auto;
+        padding-left: 1;
+    }
+
+    ChildRow.last {
+        margin-bottom: 1;
+    }
+
+    TreeConnector {
+        width: 3;
+        height: 100%;
     }
 
     .placeholder {
@@ -130,9 +148,11 @@ class TicketsTuiApp(App):
                     if children_here
                     else ""
                 )
-                await column.mount(TicketCard(ticket, rollup=rollup))
+                card = TicketCard(ticket, rollup=rollup)
+                card.set_class(bool(children_here), "has-children")
+                await column.mount(card)
                 for child in children_here:
-                    await column.mount(TicketCard(child, indent=True))
+                    await column.mount(ChildRow(child, last=child is children_here[-1]))
 
 
 def main() -> None:

@@ -1,4 +1,8 @@
+from textual.app import ComposeResult
+from textual.containers import Horizontal
+from textual.content import Content
 from textual.message import Message
+from textual.widget import Widget
 from textual.widgets import Static
 
 from tickets_tui.parser import Ticket
@@ -29,6 +33,29 @@ class TicketCard(Static):
     def on_key(self, event) -> None:
         if event.key == "enter":
             self.post_message(TicketSelected(self.ticket))
+
+
+class TreeConnector(Widget):
+    def __init__(self, last: bool) -> None:
+        self.last = last
+        super().__init__()
+
+    def render(self) -> Content:
+        below = "   " if self.last else "│  "
+        lines = ["│  ", "└──" if self.last else "├──"]
+        lines += [below] * (self.size.height - len(lines))
+        return Content("\n".join(lines))
+
+
+class ChildRow(Horizontal):
+    def __init__(self, ticket: Ticket, last: bool) -> None:
+        self.ticket = ticket
+        self.last = last
+        super().__init__(classes="last" if last else "")
+
+    def compose(self) -> ComposeResult:
+        yield TreeConnector(self.last)
+        yield TicketCard(self.ticket, indent=True)
 
 
 class DetailPanel(Static):

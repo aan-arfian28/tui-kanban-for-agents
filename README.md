@@ -149,8 +149,9 @@ the new ticket at the parent's current status). The rule: a child's
 status must always equal its parent's. When that holds, `tickets-tui`
 shows the hierarchy clearly:
 
-- The child card is indented directly under its parent card, in
-  whichever status column they both currently sit in.
+- The child card sits directly under its parent card, joined to it by a
+  tree line (`├──` / `└──`), in whichever status column they both
+  currently sit in.
 - The parent card shows a `(x/y done)` rollup of its direct children.
 - Every child card shows a `↓ TKT-001`-style badge back to its parent,
   whether or not it ends up indented (a parent and child that have
