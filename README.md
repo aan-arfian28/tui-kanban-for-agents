@@ -1,5 +1,21 @@
 # tui-kanban-for-agents
 
+## The problem
+
+A coding agent often starts a task with a good plan, either one it
+suggested or one you gave it. Then the session gets long:
+
+- **The agent loses the plan.** Halfway through, or after several
+  follow-up prompts, it skips steps, does them out of order, or forgets
+  that the plan existed.
+- **You lose track of progress.** What is done, what is in progress, and
+  what is left is scattered across a long chat, so you have to scroll
+  back or ask the agent.
+
+This project moves the plan out of the chat and into ticket files in your
+project. The agent has a list to return to after every detour, even in a
+new session, and you can watch the progress on a live board:
+
 ![tickets-tui showing a four-column ticket board, with sub-tasks nested under their parent, one marked done and one selected and expanded, and the selected ticket's details below](docs/images/screenshot.png)
 
 Three small pieces that go together for running and watching AI-agent
