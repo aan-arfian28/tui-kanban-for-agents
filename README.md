@@ -1,9 +1,9 @@
 # tui-kanban-for-agents
 
-> **The problem:** in long sessions, coding agents lose track of the plan,
-> and you lose track of their progress. This project keeps the plan in
-> ticket files the agent can return to, even in a new session, and shows
-> the progress on a live board.
+> **The problem:** in long sessions, coding agents can lose track of the
+> plan, and you can lose track of their progress. This project keeps the
+> plan in ticket files the agent can return to, even in a new session,
+> and shows the progress on a live board.
 
 ![tickets-tui showing a four-column ticket board, with sub-tasks nested under their parent, one marked done and one selected and expanded, and the selected ticket's details below](docs/images/screenshot.png)
 
