@@ -33,6 +33,7 @@ class Ticket:
     parent: str = ""
     path: Path | None = None
     questions: list[str] = field(default_factory=list)
+    session: str = ""
 
     @property
     def open_questions(self) -> int:
@@ -115,6 +116,7 @@ def parse_ticket_file(path: Path) -> Ticket | None:
             spec_plan_summary=spec_plan_summary,
             parent=meta.get("parent", ""),
             path=path,
+            session=meta.get("session", ""),
             questions=[
                 line[2:]
                 for line in section_map.get("Questions", "").splitlines()

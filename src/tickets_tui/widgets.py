@@ -133,6 +133,8 @@ class DetailPanel(Static):
             lines += ["", "Questions:", *ticket.questions]
         lines.append("")
         lines.append(f"Deps: {', '.join(ticket.deps)}")
+        if ticket.session:
+            lines.append(f"Session: {ticket.session}")
         lines.append("")
         lines.append("Log:")
         lines.extend(ticket.log)

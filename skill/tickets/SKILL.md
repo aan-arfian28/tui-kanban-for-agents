@@ -70,7 +70,9 @@ mismatch you didn't expect.
   `start`/`block`/`done`/`note` so the log shows who did what — a
   viewer like `tickets-tui` displays it verbatim. Leave it off only
   when a human is running the command themselves from their own
-  shell, not through an agent.
+  shell, not through an agent. For Claude and Codex the script adds the
+  session id by itself, so don't write one. When you record something the
+  user said or decided, pass `-b "User"`.
 - Only `check` a criterion you actually verified. Use `done --force` only when the user agrees to drop the unchecked ones; it is recorded in the log.
 - Don't delete tickets; close or note them. `archive` finished ones only when the user asks to clear the board.
 - Keep titles imperative and short ("Add login rate limit"). Put detail in description.

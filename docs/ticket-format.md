@@ -43,12 +43,13 @@ Archived tickets live in `.tickets/archive/`. The board hides them and treats th
 | `priority` | `high`, `med`, or `low` |
 | `deps` | Tickets that must be done first, separated by commas |
 | `parent` | The parent ticket's id, for a sub-task |
+| `session` | Optional. The full id of the agent session that last worked on the ticket |
 
 ## Sections
 
 - **Spec & Plan Summary** is optional. Its heading can be in any wording or language, as long as it isn't `Description`, `Acceptance criteria`, `Questions`, or `Log`.
 - **Questions** is optional and comes right before `Log`. Each line is `- Q1: question` or `- A1: answer`; a question without an answer of the same number is open.
-- **Log** lines are free text, shown as they are. The `tickets` skill adds `— by <name>` to show who did what.
+- **Log** lines are free text, shown as they are. The `tickets` skill adds `— by <name>` to show who did what, with a short session id for Claude and Codex: `— by Claude (c6f7d1fe)`.
 
 ## Parent and child statuses
 

@@ -89,6 +89,7 @@ def as_dict(meta, body):
     return {**{k: meta.get(k, "") for k in ("id", "title", "status", "priority")},
             "deps": [d.strip() for d in meta.get("deps", "").split(",") if d.strip()],
             "parent": meta.get("parent") or None, "created": meta.get("created", ""), "updated": meta.get("updated", ""),
+            "session": meta.get("session") or None,
             "open_questions": len(open_questions(body))}
 
 def cmd_list(a):
@@ -141,13 +142,25 @@ def cmd_archive(a):
     for tid in moving: paths[tid].rename(ARCHIVE / paths[tid].name)
     print(f"Archived {', '.join(moving)}" if moving else "Nothing to archive.")
 
+# Where each agent puts its session id. It is looked up by the name given with -b, because
+# an agent started by another one sees both ids, and the user's own entries need none.
+SESSION_VARS = {"claude": "CLAUDE_CODE_SESSION_ID", "codex": "CODEX_THREAD_ID"}
+
+def session_id(by):
+    var = next((v for name, v in SESSION_VARS.items() if name in (by or "").lower()), None)
+    return "".join(os.environ.get(var, "").split()) if var else ""
+
+def signature(by):
+    session = session_id(by)
+    return (f" — by {by}" + (f" ({session[:8]})" if session else "")) if by else ""
+
 def update(tid, status=None, log=None, by=None):
     p = find(tid); meta, body = parse(p)
     if status: meta["status"] = status
     meta["updated"] = now()
-    if log:
-        suffix = f" — by {by}" if by else ""
-        body = body.rstrip("\n") + f"\n- {now()} {log}{suffix}\n"
+    if session_id(by): meta["session"] = session_id(by)
+    elif status == "doing": meta.pop("session", None)
+    if log: body = body.rstrip("\n") + f"\n- {now()} {log}{signature(by)}\n"
     write(p, meta, body)
     print(f"{meta['id']} -> {meta['status']}")
 
@@ -189,7 +202,7 @@ def write_questions(p, meta, body, lines):
     meta["updated"] = now()
     write(p, meta, head.rstrip("\n") + "\n\n## Questions\n" + "\n".join(lines) + "\n" + log + rest)
 
-def one_line(text, by): return " ".join(text.split()) + (f" — by {by}" if by else "")
+def one_line(text, by): return " ".join(text.split()) + signature(by)
 
 def cmd_ask(a):
     p = find(a.id); meta, body = parse(p); lines, asked, _ = questions(body)
