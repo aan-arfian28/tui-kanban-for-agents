@@ -1,0 +1,58 @@
+---
+name: tickets
+description: Manage a file-based to-do ticket board (.tickets/) in the current project so AI agents can plan, claim, work, and close tasks. Use when the user asks to create/list/pick/update tickets or todos, break work into tasks, "what's next", or when starting multi-step work that should be tracked across sessions.
+---
+
+# Tickets (to-do for AI agents)
+
+Tickets are markdown files in `.tickets/` at the project root (created on first use). They persist across sessions, so any agent can pick up where another stopped. Use the bundled script instead of editing files by hand for status changes.
+
+Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project root; it finds `.tickets/` there).
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `new "Title" [-p high\|med\|low] [-d "description"] [-a "criterion" ...] [--deps TKT-001,TKT-002] [-P TKT-001]` | Create ticket (`-P` makes it a child; it starts at the parent's current status) |
+| `list [--status todo\|doing\|blocked\|done\|all]` | Board overview (default: not done) |
+| `next` | Highest-priority `todo` ticket whose deps are all done |
+| `show TKT-001` | Print full ticket |
+| `start TKT-001 [-b "actor"]` | todo → doing |
+| `block TKT-001 "reason" [-b "actor"]` | → blocked, appends reason |
+| `done TKT-001 ["summary"] [-b "actor"]` | → done, appends summary |
+| `note TKT-001 "text" [-b "actor"]` | Append a progress note |
+
+## Workflow for an agent
+
+1. `list` to see the board; `next` to choose work. If the user gave a goal with no tickets, break it into small tickets first (each finishable in one sitting, with checkable acceptance criteria).
+2. `start <id>` before touching code. Only one ticket `doing` at a time unless the user says otherwise.
+3. Work; `note` meaningful decisions or findings.
+4. Verify every acceptance criterion (run tests/commands) before `done`. Put what was changed and how it was verified in the summary.
+5. If stuck on something only the user can resolve, `block` with a specific reason and move to `next`.
+
+## Sub-tasks (`-P`/`--parent`)
+
+If a ticket turns out bigger than expected mid-work, split it into
+child tickets instead of silently growing its scope: `new "Sub-task"
+-P TKT-001`. A child's status must always equal its parent's status —
+when you move either one (`start`/`block`/`done`), move the other side
+too (parent, and every sibling child) in the same step so they stay in
+sync. Don't leave a parent or a child behind in a stale status.
+
+If they ever do drift out of sync, `tickets-tui` notices on its next
+refresh and appends an `INVALID:` line to the out-of-sync child's own
+`## Log` — read that ticket's log if one of your edits produced a
+mismatch you didn't expect.
+
+## Rules
+
+- Always pass `-b "<your name>"` (e.g. `-b "Claude"`, `-b "Codex"`) on
+  `start`/`block`/`done`/`note` so the log shows who did what — a
+  viewer like `tickets-tui` displays it verbatim. Leave it off only
+  when a human is running the command themselves from their own
+  shell, not through an agent.
+- Don't mark `done` unless acceptance criteria are actually verified.
+- Don't delete tickets; close or note them.
+- Keep titles imperative and short ("Add login rate limit"). Put detail in description.
+- Don't invent scope: new discovered work becomes a new ticket, not an expansion of the current one.
+- In a git repo, `new` automatically adds `.tickets/` to `.git/info/exclude` (local-only; `.gitignore` is never touched). Don't edit `.gitignore` for it. If the user wants tickets committed, tell them to remove that line from `.git/info/exclude`.

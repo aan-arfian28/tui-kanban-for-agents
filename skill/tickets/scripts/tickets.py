@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""File-based tickets for AI agents. Stdlib only. Tickets live in ./.tickets/TKT-NNN-slug.md"""
+import argparse, re, sys, datetime, subprocess
+from pathlib import Path
+
+DIR = Path.cwd() / ".tickets"
+PRIO = {"high": 0, "med": 1, "low": 2}
+STATUSES = ["todo", "doing", "blocked", "done"]
+
+def now(): return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+
+def parse(path):
+    text = path.read_text()
+    m = re.match(r"---\n(.*?)\n---\n(.*)", text, re.S)
+    meta = dict(l.split(": ", 1) for l in m.group(1).splitlines() if ": " in l)
+    return meta, m.group(2)
+
+def write(path, meta, body):
+    head = "\n".join(f"{k}: {v}" for k, v in meta.items())
+    path.write_text(f"---\n{head}\n---\n{body}")
+
+def all_tickets():
+    return sorted(DIR.glob("TKT-*.md")) if DIR.exists() else []
+
+def find(tid):
+    for p in all_tickets():
+        if p.name.startswith(tid.upper() + "-"): return p
+    sys.exit(f"Ticket {tid} not found")
+
+def git_exclude():
+    """If inside a git repo, locally ignore .tickets/ via .git/info/exclude (not .gitignore)."""
+    try:
+        r = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=DIR.parent,
+                           capture_output=True, text=True)
+        if r.returncode != 0: return
+        ex = (DIR.parent / r.stdout.strip()).resolve()
+        ex.parent.mkdir(parents=True, exist_ok=True)
+        cur = ex.read_text() if ex.exists() else ""
+        if ".tickets/" not in cur.splitlines():
+            ex.write_text(cur + ("" if cur.endswith("\n") or not cur else "\n") + ".tickets/\n")
+            print(f"Added .tickets/ to {ex} (local git exclude)")
+    except (OSError, FileNotFoundError):
+        pass
+
+def cmd_new(a):
+    DIR.mkdir(exist_ok=True)
+    git_exclude()
+    nums = [int(p.name[4:7]) for p in all_tickets()]
+    tid = f"TKT-{max(nums, default=0) + 1:03d}"
+    slug = re.sub(r"[^a-z0-9]+", "-", a.title.lower()).strip("-")[:40]
+    status = "todo"
+    if a.parent:
+        status = parse(find(a.parent))[0]["status"]
+    meta = {"id": tid, "title": a.title, "status": status, "priority": a.priority,
+            "deps": a.deps or "", "parent": a.parent or "", "created": now(), "updated": now()}
+    ac = "\n".join(f"- [ ] {c}" for c in (a.accept or [])) or "- [ ] (define)"
+    body = f"\n## Description\n{a.desc or ''}\n\n## Acceptance criteria\n{ac}\n\n## Log\n"
+    write(DIR / f"{tid}-{slug}.md", meta, body)
+    print(f"Created {tid}: {a.title}" + (f" (child of {a.parent}, status={status})" if a.parent else ""))
+
+def line(meta): return f"{meta['id']}  [{meta['status']:<7}] ({meta['priority']:<4}) {meta['title']}" + (f"  deps:{meta['deps']}" if meta.get('deps') else "")
+
+def cmd_list(a):
+    rows = [parse(p)[0] for p in all_tickets()]
+    rows = [m for m in rows if a.status == "all" or m["status"] == a.status or (a.status is None and m["status"] != "done")]
+    print("\n".join(line(m) for m in rows) or "No tickets.")
+
+def cmd_next(a):
+    metas = [parse(p)[0] for p in all_tickets()]
+    done = {m["id"] for m in metas if m["status"] == "done"}
+    ready = [m for m in metas if m["status"] == "todo" and all(d in done for d in m["deps"].split(",") if d)]
+    if not ready: return print("Nothing ready.")
+    ready.sort(key=lambda m: (PRIO.get(m["priority"], 1), m["id"]))
+    print(line(ready[0]))
+
+def cmd_show(a): print(find(a.id).read_text())
+
+def update(tid, status=None, log=None, by=None):
+    p = find(tid); meta, body = parse(p)
+    if status: meta["status"] = status
+    meta["updated"] = now()
+    if log:
+        suffix = f" — by {by}" if by else ""
+        body = body.rstrip("\n") + f"\n- {now()} {log}{suffix}\n"
+    write(p, meta, body)
+    print(f"{meta['id']} -> {meta['status']}")
+
+def main():
+    ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
+    n = sp.add_parser("new"); n.add_argument("title"); n.add_argument("-p", "--priority", default="med", choices=PRIO)
+    n.add_argument("-d", "--desc"); n.add_argument("-a", "--accept", action="append"); n.add_argument("--deps")
+    n.add_argument("-P", "--parent", help="parent ticket id; child starts at the parent's current status")
+    n.set_defaults(f=cmd_new)
+    l = sp.add_parser("list"); l.add_argument("--status", choices=STATUSES + ["all"]); l.set_defaults(f=cmd_list)
+    sp.add_parser("next").set_defaults(f=cmd_next)
+    s = sp.add_parser("show"); s.add_argument("id"); s.set_defaults(f=cmd_show)
+    st = sp.add_parser("start"); st.add_argument("id"); st.add_argument("-b", "--by"); st.set_defaults(f=lambda a: update(a.id, "doing", "started", a.by))
+    b = sp.add_parser("block"); b.add_argument("id"); b.add_argument("reason"); b.add_argument("-b", "--by"); b.set_defaults(f=lambda a: update(a.id, "blocked", f"BLOCKED: {a.reason}", a.by))
+    d = sp.add_parser("done"); d.add_argument("id"); d.add_argument("summary", nargs="?", default=""); d.add_argument("-b", "--by"); d.set_defaults(f=lambda a: update(a.id, "done", f"DONE: {a.summary}".strip(), a.by))
+    no = sp.add_parser("note"); no.add_argument("id"); no.add_argument("text"); no.add_argument("-b", "--by"); no.set_defaults(f=lambda a: update(a.id, None, a.text, a.by))
+    a = ap.parse_args(); a.f(a)
+
+if __name__ == "__main__": main()
