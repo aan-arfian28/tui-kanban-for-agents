@@ -105,6 +105,7 @@ class TicketsTuiApp(App):
     """
 
     selected_id: str | None = None
+    # Done parents start collapsed, with at most one open; other parents start open.
     open_parent_id: str | None = None
     _board: dict[str, list[Ticket]] | None = None
 
@@ -116,6 +117,10 @@ class TicketsTuiApp(App):
                     yield VerticalScroll(id=COLUMN_IDS[status])
         with VerticalScroll(id="detail-scroll"):
             yield DetailPanel("Select a ticket to see details.", markup=False)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.collapsed_ids: set[str] = set()
 
     async def on_mount(self) -> None:
         await self.poll_and_refresh()
@@ -130,11 +135,14 @@ class TicketsTuiApp(App):
 
     def on_children_toggled(self, message: ChildrenToggled) -> None:
         parent_id = message.ticket.id
-        self.open_parent_id = None if self.open_parent_id == parent_id else parent_id
+        if message.ticket.status == "done":
+            self.open_parent_id = None if self.open_parent_id == parent_id else parent_id
+        else:
+            self.collapsed_ids ^= {parent_id}
         self.apply_selection()
 
     def apply_selection(self) -> None:
-        """Expand the selected child, and list a done parent's children only while open."""
+        """Expand the selected child, and show or hide each parent's children."""
         rows_by_parent: dict[str, list[ChildRow]] = {}
         for row in self.query(ChildRow):
             rows_by_parent.setdefault(row.card.ticket.parent, []).append(row)
@@ -146,11 +154,12 @@ class TicketsTuiApp(App):
             rows = rows_by_parent.get(card.ticket.id)
             if not rows:
                 continue
-            collapsible = card.ticket.status == "done"
-            is_open = not collapsible or card.ticket.id == self.open_parent_id
+            if card.ticket.status == "done":
+                is_open = card.ticket.id == self.open_parent_id
+            else:
+                is_open = card.ticket.id not in self.collapsed_ids
             card.set_class(is_open, "has-children")
-            if collapsible:
-                card.set_children_open(is_open)
+            card.set_children_open(is_open)
             for row in rows:
                 row.display = is_open
 
@@ -175,10 +184,11 @@ class TicketsTuiApp(App):
             )
             if selected_ticket is not None:
                 self.query_one(DetailPanel).update_ticket(selected_ticket)
-                for card in self.query(TicketCard):
-                    if card.ticket.id == self.selected_id:
-                        card.focus()
-                        break
+                cards = {card.ticket.id: card for card in self.query(TicketCard)}
+                card = cards[selected_ticket.id]
+                if isinstance(card.parent, ChildRow) and not card.parent.display:
+                    card = cards[selected_ticket.parent]
+                card.focus()
 
     async def render_board(self, board: dict[str, list[Ticket]], empty_message: str = "(empty)") -> None:
         children = nested_children(board)
