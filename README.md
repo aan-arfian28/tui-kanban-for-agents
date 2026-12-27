@@ -51,8 +51,27 @@ install links to it.
 For another project, open your agent there and say "run tickets-setup".
 
 The rule is an instruction, not a guarantee. If the agent skips tickets,
-just tell it to use them. To set things up by hand, follow
+just tell it to use them.
+
+That's all: **if you used the prompt above, everything is installed and
+you can skip the next section.**
+
+### Manual install (only if you didn't use the prompt)
+
+To set up everything by hand, follow the steps in
 [`skill/tickets-setup/SKILL.md`](skill/tickets-setup/SKILL.md) yourself.
+
+If you only want the viewer, clone this repo and run this in it:
+
+```bash
+pipx install -e .    # editable, so you can mod it yourself!!
+```
+
+If you prefer pip, `pip install --user -e .` does the same, but many
+Linux distros block it with an `externally-managed-environment` error.
+
+An editable install runs straight from the cloned folder, so keep it
+where it is. For a separate copy, leave out `-e`.
 
 ## tickets-tui
 
@@ -65,28 +84,6 @@ The board is 4 columns (one per status), each ticket shown as a card
 bottom with its description, acceptance criteria, dependencies, and log.
 The board re-checks `.tickets/` about once a second — no restart needed
 to see changes.
-
-### Install
-
-From this repo, as an editable install (so you can mod it yourself!!):
-
-```bash
-pipx install -e .
-```
-
-or with pip, if your system allows it (many Linux distros block this with
-an `externally-managed-environment` error):
-
-```bash
-pip install --user -e .
-```
-
-An editable install runs straight from this folder, so keep it where it
-is. For a separate copy that doesn't depend on the folder:
-
-```bash
-pipx install .
-```
 
 ### Usage
 
