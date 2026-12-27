@@ -123,7 +123,7 @@ Password hashing, session or JWT, email uniqueness.
 **Plan:** part of `docs/superpowers/plans/2026-11-15-auth.md`, task 2.
 
 ## Log
-- 2026-11-15 16:40 started
+- 2026-11-15 16:40 started — by Claude
 ```
 
 `status` must be one of `todo`, `doing`, `blocked`, `done`; `priority`
@@ -135,6 +135,10 @@ or `Log`). When present, `tickets-tui` shows it verbatim, heading and
 all, in the detail panel; when absent, nothing is shown for it. Any
 tool that writes files in this format under `.tickets/` in the project
 root works with `tickets-tui`.
+
+Log lines are free text, shown verbatim — a `— by <actor>` suffix (as
+written by the `tickets` skill's `-b` flag, for example) just reads as
+part of the line; `tickets-tui` doesn't parse or require it.
 
 ## tui-kanban-reminder (skill)
 
