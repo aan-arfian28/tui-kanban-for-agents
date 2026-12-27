@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import re
 
 from tickets_tui.parser import STATUSES, FRONTMATTER_RE, Ticket, index_by_id

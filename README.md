@@ -27,8 +27,7 @@ ticket boards:
 
 ## Setup
 
-**You need:** Python 3.11 or newer (for both the viewer and the `tickets`
-skill), [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/)
+**You need:** Python 3.9 or newer, [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/)
 to install the viewer, and git.
 
 Open your coding agent (Claude Code, Codex, Gemini CLI, or Copilot CLI)

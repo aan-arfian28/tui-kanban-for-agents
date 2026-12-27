@@ -28,8 +28,10 @@ The project to set up is the current one. Only if you are running in
 
 ## 2. Install the viewer
 
-Check that `python3 --version` is 3.11 or newer. If it isn't, stop and
-tell the user: the viewer and the `tickets` skill both need it.
+Check that `python3 --version` is 3.9 or newer. If there is no `python3`,
+stop and tell the user: the `tickets` skill needs it too. If it is older,
+suggest `uv tool install -e <repo>`, which can download a newer Python
+for the viewer without changing the system's.
 
 Skip if `command -v tickets-tui` finds it. Otherwise:
 
