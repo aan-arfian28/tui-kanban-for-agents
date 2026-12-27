@@ -38,7 +38,9 @@ child tickets instead of silently growing its scope: `new "Sub-task"
 
 - Mark each child `done` as soon as it is finished and verified, even
   while its parent is still open.
-- Mark the parent `done` only after every child is `done`.
+- Mark the parent `done` only after every child is `done`. The script
+  refuses otherwise and lists the open children: finish those first,
+  and don't edit the file by hand to get around it.
 - Otherwise a child's status must equal its parent's: when you `start`
   or `block` the parent, do the same to every child that isn't `done`,
   and the other way round.

@@ -150,7 +150,8 @@ A ticket can declare `parent: TKT-001` in its frontmatter (the
 the new ticket at the parent's current status). The rules:
 
 - A child can be `done` before its parent.
-- A parent should only be `done` once all of its children are.
+- A parent can only be `done` once all of its children are; `tickets.py`
+  refuses to close it before that.
 - Otherwise, a child's status must equal its parent's.
 
 `tickets-tui` shows the hierarchy like this:

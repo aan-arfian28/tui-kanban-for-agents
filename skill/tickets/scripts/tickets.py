@@ -85,6 +85,14 @@ def update(tid, status=None, log=None, by=None):
     write(p, meta, body)
     print(f"{meta['id']} -> {meta['status']}")
 
+def cmd_done(a):
+    tid = parse(find(a.id))[0]["id"]
+    metas = [parse(p)[0] for p in all_tickets()]
+    still_open = [m for m in metas if m.get("parent", "").upper() == tid and m["id"] != tid and m["status"] != "done"]
+    if still_open:
+        sys.exit(f"{tid} not closed: finish its open children first\n" + "\n".join(line(m) for m in still_open))
+    update(a.id, "done", f"DONE: {a.summary}".strip(), a.by)
+
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
     n = sp.add_parser("new"); n.add_argument("title"); n.add_argument("-p", "--priority", default="med", choices=PRIO)
@@ -96,7 +104,7 @@ def main():
     s = sp.add_parser("show"); s.add_argument("id"); s.set_defaults(f=cmd_show)
     st = sp.add_parser("start"); st.add_argument("id"); st.add_argument("-b", "--by"); st.set_defaults(f=lambda a: update(a.id, "doing", "started", a.by))
     b = sp.add_parser("block"); b.add_argument("id"); b.add_argument("reason"); b.add_argument("-b", "--by"); b.set_defaults(f=lambda a: update(a.id, "blocked", f"BLOCKED: {a.reason}", a.by))
-    d = sp.add_parser("done"); d.add_argument("id"); d.add_argument("summary", nargs="?", default=""); d.add_argument("-b", "--by"); d.set_defaults(f=lambda a: update(a.id, "done", f"DONE: {a.summary}".strip(), a.by))
+    d = sp.add_parser("done"); d.add_argument("id"); d.add_argument("summary", nargs="?", default=""); d.add_argument("-b", "--by"); d.set_defaults(f=cmd_done)
     no = sp.add_parser("note"); no.add_argument("id"); no.add_argument("text"); no.add_argument("-b", "--by"); no.set_defaults(f=lambda a: update(a.id, None, a.text, a.by))
     a = ap.parse_args(); a.f(a)
 
