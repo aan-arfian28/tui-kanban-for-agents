@@ -53,11 +53,18 @@ The board updates by itself about once a second.
 | Enter, or click | Show the ticket's details |
 | Space, or click `▸` / `▾` | Show or hide sub-tasks |
 | / | Filter by id or title; Enter keeps the filter, Esc clears it |
+| n | Turn alerts off or on |
 | q | Quit |
 
 ### Sub-tasks
 
 When a ticket turns out bigger than expected, the agent can split it into child tickets. They appear under their parent, finished ones are marked `✓`, and the parent shows a count such as `(1/3 done)`. A parent can't be closed until all of its children are done.
+
+### Alerts
+
+While the board is open, every change pops up in the corner for 5 seconds: blue for done, yellow for a question or a forced close, red for blocked or invalid, green for the rest. Click one to close it.
+
+When a ticket that isn't a sub-task becomes done or blocked, you also get a desktop notification (Linux with `notify-send`, and macOS).
 
 ### Questions
 

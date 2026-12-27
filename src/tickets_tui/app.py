@@ -4,6 +4,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Input, Label, Static
 
+from tickets_tui.alerts import AlertStack, Change, find_changes, send_desktop, summarise
 from tickets_tui.parser import PRIORITY_ORDER, STATUSES, Ticket, archived_ids, find_tickets_dir, index_by_id, load_board
 from tickets_tui.validate import find_mismatches, in_sync, write_mismatch_alert
 from tickets_tui.widgets import ChildRow, ChildrenToggled, DetailPanel, TicketCard, TicketSelected
@@ -47,6 +48,7 @@ class TicketsTuiApp(App):
         ("q", "quit", "Quit"),
         ("slash", "filter", "Filter"),
         ("escape", "clear_filter", "Clear filter"),
+        ("n", "toggle_alerts", "Alerts on/off"),
     ]
 
     CSS = """
@@ -111,6 +113,40 @@ class TicketsTuiApp(App):
         padding: 0 1;
     }
 
+    Screen {
+        layers: board alerts;
+    }
+
+    AlertStack {
+        layer: alerts;
+        dock: bottom;
+        width: 1fr;
+        height: auto;
+        max-height: 100%;
+        align: right bottom;
+        visibility: hidden;  /* only the alerts themselves cover the board */
+    }
+
+    Alert {
+        width: 60;
+        max-width: 50%;
+        height: auto;
+        margin: 1 1 0 0;
+        padding: 1 1;
+        visibility: visible;
+        background: $panel-lighten-1;
+    }
+
+    Alert > .alert--title { text-style: bold; }
+    Alert.info { border-left: outer $success; }
+    Alert.info > .alert--title { color: $text-success; }
+    Alert.done { border-left: outer dodgerblue; }
+    Alert.done > .alert--title { color: deepskyblue; }
+    Alert.warn { border-left: outer yellow; }
+    Alert.warn > .alert--title { color: yellow; }
+    Alert.bad { border-left: outer red; }
+    Alert.bad > .alert--title { color: $text-error; }
+
     #filter {
         dock: top;
         display: none;
@@ -133,7 +169,7 @@ class TicketsTuiApp(App):
     _board: dict[str, list[Ticket]] | None = None
 
     def compose(self) -> ComposeResult:
-        yield Input(placeholder="Filter by id or title (Esc to clear)", id="filter")
+        yield Input(placeholder="Filter by id or title (Esc to clear)", id="filter", disabled=True)
         with Horizontal():
             for status in STATUSES:
                 with Vertical():
@@ -141,20 +177,47 @@ class TicketsTuiApp(App):
                     yield VerticalScroll(id=COLUMN_IDS[status])
         with VerticalScroll(id="detail-scroll"):
             yield DetailPanel("Select a ticket to see details.", markup=False)
+        yield AlertStack()
 
     def __init__(self) -> None:
         super().__init__()
         self.collapsed_ids: set[str] = set()
         self._archived: set[str] = set()
         self.filter_text = ""
+        self.alerts_on = True
+        self._known: dict[str, Ticket] | None = None
         self._empty_message = "(empty)"
 
     async def on_mount(self) -> None:
         await self.poll_and_refresh()
         self.set_interval(1.0, self.poll_and_refresh)
 
+    def action_toggle_alerts(self) -> None:
+        self.alerts_on = not self.alerts_on
+        self.query_one(AlertStack).push(Change("info", f"Alerts {'on' if self.alerts_on else 'off'}"))
+
+    def alert_changes(self, board: dict[str, list[Ticket]], archived: set[str]) -> None:
+        now = index_by_id(board)
+        if self._known is None:  # just opened: everything is old news
+            self._known = now
+            return
+        for tid, ticket in self._known.items():
+            # A file that is there but unreadable is being written; look again next time.
+            if tid not in now and ticket.path.exists():
+                now[tid] = ticket
+        changes = find_changes(self._known, now, archived)
+        self._known = now
+        if not self.alerts_on:
+            return
+        for change in summarise(changes):
+            self.query_one(AlertStack).push(change)
+        for change in changes:
+            if change.desktop:
+                send_desktop(change.title, change.body)
+
     def action_filter(self) -> None:
         box = self.query_one("#filter", Input)
+        box.disabled = False  # while hidden, it must not take the focus
         box.display = True
         box.focus()
 
@@ -163,6 +226,7 @@ class TicketsTuiApp(App):
         if box.display:
             box.value = ""  # on_input_changed redraws the board
             box.display = False
+            box.disabled = True
             self.focus_card()
 
     async def on_input_changed(self, message: Input.Changed) -> None:
@@ -231,6 +295,7 @@ class TicketsTuiApp(App):
         for ticket, parent_status in find_mismatches(board):
             write_mismatch_alert(ticket, parent_status)
 
+        self.alert_changes(board, archived)
         if board == self._board and archived == self._archived:
             return
         self._board = board
