@@ -7,249 +7,76 @@
 
 ![tickets-tui showing a four-column ticket board, with sub-tasks nested under their parent, one marked done and one selected and expanded, and the selected ticket's details below](docs/images/screenshot.png)
 
-Four small pieces that go together for running and watching AI-agent
-ticket boards:
-
-- **`tickets`** — a skill that has your coding agent plan and track its
-  work as markdown tickets in `.tickets/`.
-- **`tickets-tui`** — a realtime kanban TUI for `.tickets/` boards (the
-  file-based ticket format the `tickets` skill writes). Mostly
-  read-only — the one exception is appending an `INVALID:` alert line
-  to a ticket's own `## Log` when it's out of sync with its parent (see
-  [Parent/child tickets](#parentchild-tickets) below).
-- **`tui-kanban-reminder`** — a companion skill that reminds
-  the user, once per session, that they can watch the board live with
-  `tickets-tui`, and that writes a short spec/plan summary into a
-  ticket's file when one applies, so `tickets-tui` has something to
-  show for it.
-- **`tickets-setup`** — a skill that installs all of the above and has
-  your agent use tickets by default in the projects you choose.
-
 ## Setup
 
-**You need:** Python 3.9 or newer, [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/)
-to install the viewer, and git.
+You need Python 3.9+, git, and [pipx](https://pipx.pypa.io/) or [uv](https://docs.astral.sh/uv/).
 
-Open your coding agent (Claude Code, Codex, Gemini CLI, or Copilot CLI)
-in the project where you want to use tickets, and ask:
+Open your coding agent in the project where you want to use tickets, and paste this:
 
 > Clone https://github.com/aan-arfian28/tui-kanban-for-agents to
 > `~/tui-kanban-for-agents` if it isn't there yet, then read
 > `skill/tickets-setup/SKILL.md` in it and follow it for this project.
 
-The agent will:
-
-1. Install `tickets-tui` and the skills, if your machine doesn't have
-   them yet.
-2. Ask whether to commit automatically after each finished ticket.
-3. Add a short rule to this project's `CLAUDE.md`, `AGENTS.md`, or
-   `GEMINI.md`, so it uses tickets here in every session.
-
-Then start a new session and work as usual. Keep the cloned folder: the
-install links to it.
+Your agent installs everything, asks whether to commit after each finished ticket, and adds a short rule so it uses tickets in this project. **Nothing else to install.** Start a new session, and keep the cloned folder, because the install links to it.
 
 For another project, open your agent there and say "run tickets-setup".
 
-The rule is an instruction, not a guarantee. If the agent skips tickets,
-just tell it to use them.
+Works with Claude Code, Codex, Gemini CLI, and Copilot CLI.
 
-That's all: **if you used the prompt above, everything is installed and
-you can skip the next section.**
+<details>
+<summary>Install by hand instead</summary>
 
-### Manual install (only if you didn't use the prompt)
-
-To set up everything by hand, follow the steps in
-[`skill/tickets-setup/SKILL.md`](skill/tickets-setup/SKILL.md) yourself.
-
-If you only want the viewer, clone this repo and run this in it:
+Only if you didn't use the prompt above. For everything, follow the steps in [`tickets-setup`](skill/tickets-setup/SKILL.md) yourself. For just the viewer, clone this repo and run this in it:
 
 ```bash
 pipx install -e .    # editable, so you can mod it yourself!!
 ```
 
-If you prefer pip, `pip install --user -e .` does the same, but many
-Linux distros block it with an `externally-managed-environment` error.
+`pip install --user -e .` does the same, but many Linux distros block it with an `externally-managed-environment` error. Leave out `-e` for a copy that doesn't depend on the cloned folder.
 
-An editable install runs straight from the cloned folder, so keep it
-where it is. For a separate copy, leave out `-e`.
+</details>
 
-## tickets-tui
+## Usage
 
-Run it from any project directory that has a `.tickets/` folder and
-watch the board update live as tickets are created or move between
-`todo` / `doing` / `blocked` / `done`.
-
-The board is 4 columns (one per status), each ticket shown as a card
-`TKT-XXX [priority] Title`. Selecting a card opens a detail panel at the
-bottom with its description, acceptance criteria, dependencies, and log.
-The board re-checks `.tickets/` about once a second — no restart needed
-to see changes.
-
-### Usage
+1. Give your agent work as usual. It splits the work into tickets and updates them as it goes. If it forgets, tell it to use tickets.
+2. In a second terminal, open the board from the same project folder:
 
 ```bash
-cd /path/to/some-project   # a directory with a .tickets/ folder
 tickets-tui
 ```
 
-If `.tickets/` doesn't exist yet in the current directory, the board
-opens empty and waits — it starts showing tickets as soon as the folder
-and its first ticket appear.
-
-### Keybindings
+The board updates by itself about once a second.
 
 | Key | Action |
 |---|---|
-| Tab / Shift+Tab | Move focus to the next / previous card |
-| Enter, or click | Select the card and show its details; a child card also expands |
-| Space, or click `▸` / `▾` | Show or hide a parent's children |
+| Tab / Shift+Tab | Next / previous card |
+| Enter, or click | Show the ticket's details |
+| Space, or click `▸` / `▾` | Show or hide sub-tasks |
 | q | Quit |
 
-The detail panel at the bottom scrolls independently (mouse wheel or
-arrow keys, once it has focus) when a ticket's content is taller than
-the panel.
+### Sub-tasks
 
-### Ticket file format it reads
+When a ticket turns out bigger than expected, the agent can split it into child tickets. They appear under their parent, finished ones are marked `✓`, and the parent shows a count such as `(1/3 done)`. A parent can't be closed until all of its children are done.
 
-Each ticket is a markdown file `.tickets/TKT-NNN-slug.md`:
+## What's inside
 
-```markdown
----
-id: TKT-003
-title: Implement authentication
-status: doing
-priority: high
-deps: TKT-001,TKT-002
-created: 2026-11-15 16:40
-updated: 2026-11-15 16:40
----
+| Part | What it does |
+|---|---|
+| `tickets-tui` | The live board |
+| [`tickets`](skill/tickets/SKILL.md) skill | Has your agent plan, update, and close tickets |
+| [`tui-kanban-reminder`](skill/tui-kanban-reminder/SKILL.md) skill | Mentions the board once per session, and adds a short spec or plan summary to tickets |
+| [`tickets-setup`](skill/tickets-setup/SKILL.md) skill | Installs all of this and turns it on per project |
 
-## Description
-Password hashing, session or JWT, email uniqueness.
+Good to know:
 
-## Acceptance criteria
-- [x] User can register, log in, log out
-- [ ] Passwords stored hashed
-
-## Spec & Plan Summary
-
-**Spec source:** `docs/superpowers/specs/2026-11-15-auth-design.md`
-
-- Session cookies, not JWT, to match the rest of the app.
-
-**Plan:** part of `docs/superpowers/plans/2026-11-15-auth.md`, task 2.
-
-## Log
-- 2026-11-15 16:40 started — by Claude
-```
-
-`status` must be one of `todo`, `doing`, `blocked`, `done`; `priority`
-one of `high`, `med`, `low`. The section between `Acceptance criteria`
-and `Log` is optional and its heading can be anything (any wording, any
-language — `tickets-tui` finds it by position, not by its exact text,
-as long as it isn't itself titled `Description`, `Acceptance criteria`,
-or `Log`). When present, `tickets-tui` shows it verbatim, heading and
-all, in the detail panel; when absent, nothing is shown for it. Any
-tool that writes files in this format under `.tickets/` in the project
-root works with `tickets-tui`.
-
-Log lines are free text, shown verbatim — a `— by <actor>` suffix (as
-written by the `tickets` skill's `-b` flag, for example) just reads as
-part of the line; `tickets-tui` doesn't parse or require it.
-
-### Parent/child tickets
-
-A ticket can declare `parent: TKT-001` in its frontmatter (the
-`tickets` skill's `new` command sets this with `-P TKT-001`, and starts
-the new ticket at the parent's current status). The rules:
-
-- A child can be `done` before its parent.
-- A parent can only be `done` once all of its children are; `tickets.py`
-  refuses to close it before that.
-- Otherwise, a child's status must equal its parent's.
-
-`tickets-tui` shows the hierarchy like this:
-
-- Children sit directly under their parent card, joined to it by a tree
-  line (`├──` / `└──`). Each shows only its priority and title until you
-  select it, which expands it into a full card.
-- A finished child stays under its open parent, dimmed and marked `✓`,
-  and counts towards the parent's column rather than DONE. It moves to
-  DONE together with the parent.
-- The parent card shows a `(x/y done)` count of its direct children.
-  Click it, or press Space with the card focused, to hide (`▸`) or show
-  (`▾`) them, in any column.
-- Children start out visible, and stay hidden once you hide them. Under
-  a `done` parent it is the other way round: they start out hidden, and
-  hide again when you select any other ticket.
-- A child that breaks the rules above gets a card of its own in its own
-  status column, with a `↓ TKT-001` badge naming its parent. So does a
-  child of a child, since nesting is one level deep.
-
-If a child's status breaks those rules (someone updated one side and not
-the other), `tickets-tui` is no longer purely read-only: on its next
-refresh it appends an `INVALID: status '...' differs from parent TKT-001
-('...') — by tickets-tui` line to the mismatched child's own `## Log`,
-so whoever (or whatever agent) reads that ticket next sees the mistake.
-This is idempotent — it won't
-duplicate the alert on every poll, only when the mismatch is new or has
-changed — and it's the only thing `tickets-tui` ever writes; it still
-never touches frontmatter, deletes anything, or edits any other file.
-
-## tickets (skill)
-
-Has the agent break work into tickets, claim one, log progress, and
-close it once its acceptance criteria are verified. It does this through
-[`skill/tickets/scripts/tickets.py`](skill/tickets/scripts/tickets.py), a
-single Python script with no dependencies outside the standard library.
-You can also run it yourself from a project root:
-
-```bash
-python3 ~/.claude/skills/tickets/scripts/tickets.py new "Add login form" -p high -a "Form validates input"
-python3 ~/.claude/skills/tickets/scripts/tickets.py start TKT-001
-```
-
-In a git repo, creating a ticket adds `.tickets/` to
-`.git/info/exclude`, so tickets stay out of your commits by default.
-
-See [`skill/tickets/SKILL.md`](skill/tickets/SKILL.md) for all commands
-and the workflow the agent follows.
-
-## tui-kanban-reminder (skill)
-
-It adds two behaviors around ticket work in a session:
-
-1. The first time a ticket is created, listed, started, blocked, or
-   closed in a session, it has Claude mention `tickets-tui` once — not
-   on every later ticket operation in the same session.
-2. When a ticket has no spec/plan summary section yet and its work has
-   an associated plan or spec file (`docs/superpowers/plans/*.md`,
-   `docs/superpowers/specs/*.md`, or any `*plan*.md` / `*spec*.md`
-   nearby), it has Claude write a short summary of that file directly
-   into the ticket, in whichever language the conversation is in.
-
-See [`skill/tui-kanban-reminder/SKILL.md`](skill/tui-kanban-reminder/SKILL.md)
-for the exact instructions.
+- Tickets are plain markdown files in `.tickets/`. In a git repo they stay out of your commits by default.
+- The board only reads them, with one exception: if a child and its parent have conflicting statuses, it adds a warning to the child's log so your agent notices.
+- Other tools can write tickets too. See the [ticket file format](docs/ticket-format.md).
 
 ## Development
 
-The test suite (`tests/`) is git-ignored and not part of this
-published repo, to keep the code a user needs to review before
-installing to just what actually runs: `src/tickets_tui/`, `skill/`, and
-`pyproject.toml`. It was used throughout development (TDD, one test
-per behavior) and still runs locally if you're working from a copy of
-this repo that has it:
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest -v
-```
-
-The design doc and implementation plan this project was built from
-exist locally in `docs/superpowers/` but aren't part of this published
-repo (git-ignored, same reasoning as `tests/` above).
+The code to review before installing is small: `src/tickets_tui/`, `skill/`, and `pyproject.toml`. The tests and design notes are kept out of this repo so there is less to read.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
