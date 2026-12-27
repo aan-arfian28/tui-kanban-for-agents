@@ -189,6 +189,7 @@ class TicketsTuiApp(App):
         self.filter_text = ""
         self.alerts_on = True
         self._known: dict[str, Ticket] | None = None
+        self._drawn: dict[str, tuple] = {}  # what each column shows now
         self._empty_message = "(empty)"
 
     async def on_mount(self) -> None:
@@ -324,13 +325,14 @@ class TicketsTuiApp(App):
         self._board = board
         self._archived = archived
         self._empty_message = "waiting for .tickets/..." if tickets_dir is None else "(empty)"
-        await self.render_board(board, self._empty_message)
+        with self.batch_update():  # draw once, when everything is in place
+            await self.render_board(board, self._empty_message)
 
-        selected_ticket = index_by_id(board).get(self.selected_id)
-        if selected_ticket is not None:
-            self.query_one(DetailPanel).update_ticket(selected_ticket)
-            if not self.query_one("#filter").has_focus:
-                self.focus_card()
+            selected_ticket = index_by_id(board).get(self.selected_id)
+            if selected_ticket is not None:
+                self.query_one(DetailPanel).update_ticket(selected_ticket)
+                if not self.query_one("#filter").has_focus:
+                    self.focus_card()
 
     async def render_board(self, board: dict[str, list[Ticket]], empty_message: str = "(empty)") -> None:
         by_id = index_by_id(board)
@@ -346,28 +348,39 @@ class TicketsTuiApp(App):
         else:
             matches = set(by_id)
 
-        for status in STATUSES:
-            column = self.query_one(f"#{COLUMN_IDS[status]}")
-            await column.remove_children()
-            tickets = [
-                t for t in board[status]
-                if t.id not in nested_ids and (t.id in matches or children.get(t.id))
-            ]
-            shown = len(tickets) + sum(len(children.get(t.id, [])) for t in tickets)
-            self.query_one(f"#header-{status}", Label).update(f"{status.upper()} ({shown})")
-            if not tickets:
-                await column.mount(Static(empty_message, classes="placeholder"))
-                continue
+        with self.batch_update():
+            for status in STATUSES:
+                tickets = [
+                    t for t in board[status]
+                    if t.id not in nested_ids and (t.id in matches or children.get(t.id))
+                ]
+                # The arguments of every card, in order; a child also has "last".
+                cards: list[tuple[Ticket, dict]] = []
+                for ticket in tickets:
+                    total = tickets_by_parent.count(ticket.id)
+                    rollup = f"({done_by_parent.count(ticket.id)}/{total} done)" if total else ""
+                    cards.append((ticket, {"rollup": rollup, "dep_note": dep_note(ticket, by_id, self._archived)}))
+                    group = children.get(ticket.id, [])
+                    for child in group:
+                        note = dep_note(child, by_id, self._archived)
+                        cards.append((child, {"last": child is group[-1], "dep_note": note}))
 
-            for ticket in tickets:
-                total = tickets_by_parent.count(ticket.id)
-                rollup = f"({done_by_parent.count(ticket.id)}/{total} done)" if total else ""
-                group = children.get(ticket.id, [])
-                await column.mount(TicketCard(ticket, rollup=rollup, dep_note=dep_note(ticket, by_id, self._archived)))
-                for child in group:
-                    await column.mount(ChildRow(child, last=child is group[-1], dep_note=dep_note(child, by_id, self._archived)))
+                content = (cards, empty_message if not cards else "")
+                if self._drawn.get(status) == content:
+                    continue
+                self._drawn[status] = content
 
-        self.apply_selection()
+                self.query_one(f"#header-{status}", Label).update(f"{status.upper()} ({len(cards)})")
+                column = self.query_one(f"#{COLUMN_IDS[status]}")
+                await column.remove_children()
+                if cards:
+                    await column.mount_all(
+                        (ChildRow if "last" in options else TicketCard)(ticket, **options) for ticket, options in cards
+                    )
+                else:
+                    await column.mount(Static(empty_message, classes="placeholder"))
+
+            self.apply_selection()
 
 
 def main() -> None:

@@ -13,10 +13,12 @@ def commands() -> list[list[str]]:
     if sys.platform == "darwin":
         found.append(["pbcopy"])
     elif sys.platform.startswith("linux"):
-        if os.environ.get("WAYLAND_DISPLAY"):
-            found.append(["wl-copy"])
         if os.environ.get("DISPLAY"):
             found += [["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"]]
+        if os.environ.get("WAYLAND_DISPLAY"):
+            # On GNOME, wl-copy may take the focus for a moment, which makes the terminal blink.
+            gnome = "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+            found.insert(len(found) if gnome else 0, ["wl-copy"])
     return [command for command in found if shutil.which(command[0])]
 
 
