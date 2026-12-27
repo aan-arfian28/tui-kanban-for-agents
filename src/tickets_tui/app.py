@@ -293,7 +293,10 @@ class TicketsTuiApp(App):
         archived = archived_ids(tickets_dir)
 
         for ticket, parent_status in find_mismatches(board):
-            write_mismatch_alert(ticket, parent_status)
+            try:
+                write_mismatch_alert(ticket, parent_status)
+            except OSError:
+                pass  # the file is busy or gone; the next look tries again
 
         self.alert_changes(board, archived)
         if board == self._board and archived == self._archived:

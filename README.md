@@ -23,6 +23,8 @@ For another project, open your agent there and say "run tickets-setup".
 
 Works with Claude Code, Codex, Gemini CLI, and Copilot CLI.
 
+> **On Windows?** It is written to work there, but nobody has tested it yet. [WSL](https://learn.microsoft.com/windows/wsl/) is the safer choice for now. If you try it natively, please [report how it went](https://github.com/aan-arfian28/tui-kanban-for-agents/issues).
+
 <details>
 <summary>Install by hand instead</summary>
 
@@ -64,7 +66,7 @@ When a ticket turns out bigger than expected, the agent can split it into child 
 
 While the board is open, every change pops up in the corner for 5 seconds: blue for done, yellow for a question or a forced close, red for blocked or invalid, green for the rest. Click one to close it.
 
-When a ticket that isn't a sub-task becomes done or blocked, you also get a desktop notification (Linux with `notify-send`, and macOS).
+When a ticket that isn't a sub-task becomes done or blocked, you also get a desktop notification (Linux with `notify-send`, macOS, and Windows).
 
 ### Questions
 

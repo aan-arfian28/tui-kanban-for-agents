@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import os
 import re
 import subprocess
 import sys
@@ -25,6 +26,20 @@ STATUS_WORDS = {
     "done": ("done", "done"),
 }
 LOG_PREFIX_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2} (?:(?:DONE|BLOCKED|INVALID):\s*)?")
+
+
+# Windows PowerShell can show toasts without extra packages. The text comes from the
+# environment, never from the script, so it can't run as code.
+WINDOWS_TOAST = r"""
+$null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent('ToastText02')
+$text = $xml.GetElementsByTagName('text')
+$null = $text.Item(0).AppendChild($xml.CreateTextNode($env:TICKETS_TUI_TITLE))
+$null = $text.Item(1).AppendChild($xml.CreateTextNode($env:TICKETS_TUI_BODY))
+$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+$toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show($toast)
+"""
 
 
 @dataclass
@@ -97,6 +112,8 @@ def desktop_command(title: str, body: str) -> list[str] | None:
     if sys.platform == "darwin":
         script = ["on run argv", "display notification (item 2 of argv) with title (item 1 of argv)", "end run"]
         return ["osascript", *(part for line in script for part in ("-e", line)), title, body]
+    if sys.platform == "win32":
+        return ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_TOAST]
     return None
 
 
@@ -108,9 +125,15 @@ def send_desktop(title: str, body: str) -> None:
     def send() -> None:
         try:
             subprocess.run(
-                command, timeout=5, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                command,
+                timeout=15,
+                env={**os.environ, "TICKETS_TUI_TITLE": title, "TICKETS_TUI_BODY": body},
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, ValueError, subprocess.SubprocessError):
             pass  # no notification service: the alert in the app is enough
 
     threading.Thread(target=send, daemon=True).start()
