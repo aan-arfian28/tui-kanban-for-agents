@@ -1,5 +1,7 @@
 # tui-kanban-for-agents
 
+![tickets-tui showing a four-column ticket board, with two sub-tasks nested under their parent and the selected ticket's details below](docs/images/screenshot.png)
+
 Two small pieces that go together for watching AI-agent ticket boards:
 
 - **`tickets-tui`** — a realtime kanban TUI for `.tickets/` boards (the
