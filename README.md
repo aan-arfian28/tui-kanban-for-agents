@@ -7,7 +7,7 @@
 
 ![tickets-tui showing a four-column ticket board, with sub-tasks nested under their parent, one marked done and one selected and expanded, and the selected ticket's details below](docs/images/screenshot.png)
 
-Three small pieces that go together for running and watching AI-agent
+Four small pieces that go together for running and watching AI-agent
 ticket boards:
 
 - **`tickets`** — a skill that has your coding agent plan and track its
@@ -22,34 +22,30 @@ ticket boards:
   `tickets-tui`, and that writes a short spec/plan summary into a
   ticket's file when one applies, so `tickets-tui` has something to
   show for it.
+- **`tickets-setup`** — a skill that installs all of the above and has
+  your agent use tickets by default.
 
-`tickets` creates and updates the tickets; the other two build on what it
-writes.
+## Setup
 
-### Using this with a coding agent (Claude Code, Codex, etc.)
+Clone this repo somewhere permanent, open your coding agent (Claude
+Code, Codex, Gemini CLI, or Copilot CLI) in it, and ask:
 
-Clone this repo somewhere permanent, then just ask your coding agent to
-set up all three pieces, in chat, with a prompt like:
+> Read `skill/tickets-setup/SKILL.md` in this repo and follow it.
 
-> In this repo, install `tickets-tui` into my local Python environment
-> (e.g. `pipx install -e .`, following the Install section of its
-> README), then copy or symlink both `skill/tickets/` and
-> `skill/tui-kanban-reminder/` into your own skills directory (Claude
-> Code: `~/.claude/skills/`; Codex, Gemini CLI, Copilot CLI: the shared
-> `~/.agents/skills/`). Finally, append the rule from the README's "Use
-> tickets in every session" section to your global instructions file,
-> keeping what is already there and skipping it if the rule is already
-> present. Show me what you changed and confirm everything is installed.
+It installs `tickets-tui` and the skills, then adds a short rule to your
+agent's instructions file so it uses tickets in every session. It asks
+first whether that should apply to all your projects or just one, and
+whether to commit after each finished ticket. Start a new session
+afterwards.
 
-Or do it by hand: `tickets-tui` installs into the local Python
-environment (see [Install](#install) below) — it's a plain console
-script, not a skill, so it works the same regardless of which coding
-agent (or none at all) you're using. The two skills are copied or
-symlinked into the agent's skills directory, which differs by runtime
-as above (see [Installing the skills](#installing-the-skills) for the
-exact commands), and a short rule in the agent's global instructions
-makes it [use tickets in every session](#use-tickets-in-every-session).
-Start a new agent session afterwards so it picks everything up.
+Later, ask your agent to "run tickets-setup" to update or repair the
+setup.
+
+The rule is an instruction, not a hard guarantee: an agent can still miss
+it now and then. If it does, just tell it to use tickets.
+
+To set things up by hand, follow the steps in
+[`skill/tickets-setup/SKILL.md`](skill/tickets-setup/SKILL.md) yourself.
 
 ## tickets-tui
 
@@ -187,58 +183,6 @@ This is idempotent — it won't
 duplicate the alert on every poll, only when the mismatch is new or has
 changed — and it's the only thing `tickets-tui` ever writes; it still
 never touches frontmatter, deletes anything, or edits any other file.
-
-## Installing the skills
-
-Copy or symlink both folders into your skills directory. For Claude
-Code:
-
-```bash
-mkdir -p ~/.claude/skills
-ln -s "$(pwd)/skill/tickets" ~/.claude/skills/tickets
-ln -s "$(pwd)/skill/tui-kanban-reminder" ~/.claude/skills/tui-kanban-reminder
-```
-
-For Codex, Gemini CLI, or Copilot CLI, use the shared skills directory
-instead:
-
-```bash
-mkdir -p ~/.agents/skills
-ln -s "$(pwd)/skill/tickets" ~/.agents/skills/tickets
-ln -s "$(pwd)/skill/tui-kanban-reminder" ~/.agents/skills/tui-kanban-reminder
-```
-
-(Or just ask your coding agent to do this for you — see the chat
-prompt in [the section above](#using-this-with-a-coding-agent-claude-code-codex-etc).)
-
-## Use tickets in every session
-
-Installing a skill only makes it available: the agent still decides when
-to use it, and may skip it if you don't mention tickets. To make it the
-default, add this rule to your agent's global instructions file, which
-is loaded in every session and every project:
-
-```markdown
-# Tickets
-- Before work that changes files or takes more than one step, use the `tickets` skill: check `list`, create a ticket if none fits, then `start` it.
-- Update the ticket as you work, and mark it `done` only after verifying the result.
-- Skip tickets for questions and trivial edits.
-```
-
-| Agent | Global instructions file |
-|---|---|
-| Claude Code | `~/.claude/CLAUDE.md` |
-| Codex | `~/.codex/AGENTS.md` |
-| Gemini CLI | `~/.gemini/GEMINI.md` |
-| Copilot CLI | `~/.copilot/copilot-instructions.md` |
-
-Create the file if it doesn't exist, and add to it rather than replacing
-it if it does. To use tickets in one project only, put the rule in that
-project's own instructions file instead (`CLAUDE.md`, `AGENTS.md`, or
-`GEMINI.md` in its root).
-
-This is an instruction, not a hard guarantee: an agent can still miss it
-now and then. If it does, just tell it to use tickets.
 
 ## tickets (skill)
 
