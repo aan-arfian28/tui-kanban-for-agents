@@ -7,7 +7,7 @@ description: Manage a file-based to-do ticket board (.tickets/) in the current p
 
 Tickets are markdown files in `.tickets/` at the project root (created on first use). They persist across sessions, so any agent can pick up where another stopped. Use the bundled script instead of editing files by hand for status changes.
 
-Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project root; it finds `.tickets/` there).
+Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project root; it finds `.tickets/` there). On Windows, if `python3` isn't found, use `py` or `python` instead.
 
 ## Commands
 

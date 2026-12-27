@@ -28,7 +28,8 @@ The project to set up is the current one. Only if you are running in
 
 ## 2. Install the viewer
 
-Check that `python3 --version` is 3.9 or newer. If there is no `python3`,
+Check that `python3 --version` is 3.9 or newer (on Windows, try `py` and
+`python` too, and use whichever works from here on). If there is no `python3`,
 stop and tell the user: the `tickets` skill needs it too. If it is older,
 suggest `uv tool install -e <repo>`, which can download a newer Python
 for the viewer without changing the system's.
@@ -53,6 +54,13 @@ for Codex, Gemini CLI, and Copilot CLI.
 ```bash
 mkdir -p <skills-dir>
 ln -s <repo>/skill/<name> <skills-dir>/<name>
+```
+
+On Windows, use a junction, which needs no special rights:
+
+```powershell
+New-Item -ItemType Directory -Force <skills-dir>
+New-Item -ItemType Junction -Path <skills-dir>\<name> -Target <repo>\skill\<name>
 ```
 
 If `<skills-dir>/<name>` already exists and isn't a link to this repo,
