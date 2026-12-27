@@ -23,7 +23,7 @@ ticket boards:
   ticket's file when one applies, so `tickets-tui` has something to
   show for it.
 - **`tickets-setup`** — a skill that installs all of the above and has
-  your agent use tickets by default.
+  your agent use tickets by default in the projects you choose.
 
 ## Setup
 
@@ -32,14 +32,14 @@ Code, Codex, Gemini CLI, or Copilot CLI) in it, and ask:
 
 > Read `skill/tickets-setup/SKILL.md` in this repo and follow it.
 
-It installs `tickets-tui` and the skills, then adds a short rule to your
-agent's instructions file so it uses tickets in every session. It asks
-first whether that should apply to all your projects or just one, and
-whether to commit after each finished ticket. Start a new session
-afterwards.
+It installs `tickets-tui` and the skills once for your machine. Then it
+asks which project to set up and whether to commit after each finished
+ticket, and adds a short rule to that project's `CLAUDE.md`, `AGENTS.md`,
+or `GEMINI.md` so your agent uses tickets there in every session. Start a
+new session in the project afterwards.
 
-Later, ask your agent to "run tickets-setup" to update or repair the
-setup.
+For each further project, open your agent there and ask it to "run
+tickets-setup". Do the same to update or repair a setup.
 
 The rule is an instruction, not a hard guarantee: an agent can still miss
 it now and then. If it does, just tell it to use tickets.

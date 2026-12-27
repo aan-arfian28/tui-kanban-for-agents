@@ -1,14 +1,15 @@
 ---
 name: tickets-setup
-description: Use when the user asks to set up, install, update, repair, or check tickets, tickets-tui, or the tickets skills on their machine, or wants their coding agent to use tickets in every session or commit after each finished ticket.
+description: Use when the user asks to set up, install, update, repair, or check tickets, tickets-tui, or the tickets skills, or wants their coding agent to always use tickets in a project or commit after each finished ticket.
 ---
 
 # Tickets Setup
 
-Sets up everything in the tui-kanban-for-agents repo: the `tickets-tui`
-viewer, the skills, and a rule that makes the agent use tickets by
-default. Every step checks first and changes only what is missing, so it
-is safe to run again to update or repair a setup.
+Sets up a project to use the tui-kanban-for-agents repo. The
+`tickets-tui` viewer and the skills are installed once per machine; the
+rule that makes the agent use tickets by default is added per project.
+Every step checks first and changes only what is missing, so it is safe
+to run in another project, or again to update or repair a setup.
 
 `<repo>` below is the clone this file is in: two folders above this
 skill's folder, after resolving symlinks. If this skill was copied out of
@@ -21,8 +22,8 @@ If the user asked to update, run `git -C <repo> pull --ff-only` first.
 
 Ask both in one message, and skip what they already answered:
 
-- **Scope:** use tickets in all projects (recommended), or only in one? If
-  one, ask which: setup usually runs from the clone, not from their project.
+- **Project:** which project is this for? Assume the current one, unless
+  you are running in `<repo>` itself: then ask for the project's path.
 - **Commits:** commit automatically after each finished ticket? Never
   assume yes. It does not include pushing.
 
@@ -56,14 +57,16 @@ show the user what it is and ask before replacing it.
 ## 4. Add the rule
 
 An installed skill is only available; this rule makes using it the
-default. Add it to the instructions file for the chosen scope:
+default. Add it to the instructions file in the project's root:
 
-| Agent | All projects | One project |
-|---|---|---|
-| Claude Code | `~/.claude/CLAUDE.md` | `CLAUDE.md` |
-| Codex | `~/.codex/AGENTS.md` | `AGENTS.md` |
-| Gemini CLI | `~/.gemini/GEMINI.md` | `GEMINI.md` |
-| Copilot CLI | `~/.copilot/copilot-instructions.md` | `AGENTS.md` |
+| Agent | File |
+|---|---|
+| Claude Code | `CLAUDE.md` |
+| Codex, Copilot CLI | `AGENTS.md` |
+| Gemini CLI | `GEMINI.md` |
+
+Don't add it to the agent's global instructions file. If the rule is
+already there, it covers this project too: skip this step and say so.
 
 ```markdown
 # Tickets
@@ -80,7 +83,8 @@ Only if the user said yes to commits, add this line to the same list:
 
 Read the file first and append to it; create it if it doesn't exist. If
 it already has a tickets rule, in any wording or language, edit that one
-instead of adding a second.
+instead of adding a second. If git tracks the file, tell the user that
+committing it applies the rule to everyone on the project.
 
 ## 5. Check and report
 
@@ -88,4 +92,4 @@ Run `command -v tickets-tui`, list the three links, and show the user the
 rule as it now stands. Say what you changed and what was already in
 place. Then tell them to start a new session, because skills and
 instructions are loaded when a session starts, and to run `tickets-tui`
-in a project folder to watch the board.
+in the project folder to watch the board.
