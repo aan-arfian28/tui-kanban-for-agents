@@ -58,6 +58,10 @@ The board updates by itself about once a second.
 
 When a ticket turns out bigger than expected, the agent can split it into child tickets. They appear under their parent, finished ones are marked `✓`, and the parent shows a count such as `(1/3 done)`. A parent can't be closed until all of its children are done.
 
+### Questions
+
+Your agent can leave a question in a ticket when you're away. The card gets a `?`, and the question shows in the details. Answer in chat, and the agent records it in the ticket.
+
 ### Dependencies
 
 If a ticket in TODO depends on others, its card says `waits for TKT-002` until they are done, then `ready`.

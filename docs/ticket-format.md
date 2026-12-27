@@ -44,7 +44,8 @@ Password hashing, session or JWT, email uniqueness.
 
 ## Sections
 
-- **Spec & Plan Summary** is optional. Its heading can be in any wording or language, as long as it isn't `Description`, `Acceptance criteria`, or `Log`.
+- **Spec & Plan Summary** is optional. Its heading can be in any wording or language, as long as it isn't `Description`, `Acceptance criteria`, `Questions`, or `Log`.
+- **Questions** is optional and comes right before `Log`. Each line is `- Q1: question` or `- A1: answer`; a question without an answer of the same number is open.
 - **Log** lines are free text, shown as they are. The `tickets` skill adds `— by <name>` to show who did what.
 
 ## Parent and child statuses

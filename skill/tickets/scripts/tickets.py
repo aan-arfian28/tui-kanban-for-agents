@@ -61,9 +61,10 @@ def cmd_new(a):
 def line(meta): return f"{meta['id']}  [{meta['status']:<7}] ({meta['priority']:<4}) {meta['title']}" + (f"  deps:{meta['deps']}" if meta.get('deps') else "")
 
 def cmd_list(a):
-    rows = [parse(p)[0] for p in all_tickets()]
-    rows = [m for m in rows if a.status == "all" or m["status"] == a.status or (a.status is None and m["status"] != "done")]
-    print("\n".join(line(m) for m in rows) or "No tickets.")
+    rows = [parse(p) for p in all_tickets()]
+    rows = [(m, b) for m, b in rows if a.status == "all" or m["status"] == a.status or (a.status is None and m["status"] != "done")]
+    count = lambda body: f"  questions:{len(open_questions(body))}" if open_questions(body) else ""
+    print("\n".join(line(m) + count(b) for m, b in rows) or "No tickets.")
 
 def cmd_next(a):
     metas = [parse(p)[0] for p in all_tickets()]
@@ -103,6 +104,42 @@ def cmd_check(a):
     write(p, meta, body)
     for n, (_, checked, text) in enumerate(criteria(body), 1): print(f"{n}. [{'x' if checked else ' '}] {text}")
 
+QUESTIONS_RE = re.compile(r"^## Questions\n(.*?)(?=^## |\Z)", re.S | re.M)
+
+def questions(body):
+    """Lines of the Questions section, and the numbers asked and answered."""
+    m = QUESTIONS_RE.search(body)
+    lines = [l for l in m.group(1).splitlines() if l.strip()] if m else []
+    nums = lambda kind: [int(n) for l in lines for n in re.findall(rf"^- {kind}(\d+): ", l)]
+    return lines, nums("Q"), nums("A")
+
+def open_questions(body):
+    _, asked, answered = questions(body)
+    return [n for n in asked if n not in answered]
+
+def write_questions(p, meta, body, lines):
+    body = QUESTIONS_RE.sub("", body)
+    head, log, rest = body.rpartition("\n## Log\n")
+    if not log: head, log, rest = body, "\n## Log\n", ""
+    meta["updated"] = now()
+    write(p, meta, head.rstrip("\n") + "\n\n## Questions\n" + "\n".join(lines) + "\n" + log + rest)
+
+def one_line(text, by): return " ".join(text.split()) + (f" — by {by}" if by else "")
+
+def cmd_ask(a):
+    p = find(a.id); meta, body = parse(p); lines, asked, _ = questions(body)
+    n = max(asked, default=0) + 1
+    write_questions(p, meta, body, lines + [f"- Q{n}: {one_line(a.text, a.by)}"])
+    print(f"{meta['id']} Q{n} asked")
+
+def cmd_answer(a):
+    p = find(a.id); meta, body = parse(p); lines, _, _ = questions(body)
+    if a.number not in open_questions(body): sys.exit(f"{meta['id']} has no open question {a.number}")
+    i = next(i for i, l in enumerate(lines) if l.startswith(f"- Q{a.number}: "))
+    lines.insert(i + 1, f"- A{a.number}: {one_line(a.text, a.by)}")
+    write_questions(p, meta, body, lines)
+    print(f"{meta['id']} Q{a.number} answered")
+
 def cmd_done(a):
     tid = parse(find(a.id))[0]["id"]
     metas = [parse(p)[0] for p in all_tickets()]
@@ -134,6 +171,9 @@ def main():
     c = sp.add_parser("check"); c.add_argument("id"); c.add_argument("numbers", nargs="+", type=int)
     c.add_argument("--undo", action="store_true"); c.set_defaults(f=cmd_check)
     no = sp.add_parser("note"); no.add_argument("id"); no.add_argument("text"); no.add_argument("-b", "--by"); no.set_defaults(f=lambda a: update(a.id, None, a.text, a.by))
+    q = sp.add_parser("ask"); q.add_argument("id"); q.add_argument("text"); q.add_argument("-b", "--by"); q.set_defaults(f=cmd_ask)
+    an = sp.add_parser("answer"); an.add_argument("id"); an.add_argument("number", type=int); an.add_argument("text")
+    an.add_argument("-b", "--by"); an.set_defaults(f=cmd_answer)
     a = ap.parse_args(); a.f(a)
 
 if __name__ == "__main__": main()

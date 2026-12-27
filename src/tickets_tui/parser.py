@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 STATUSES = ["todo", "doing", "blocked", "done"]
@@ -10,7 +10,8 @@ PRIORITY_ORDER = {"high": 0, "med": 1, "low": 2}
 FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---\n(.*)", re.S)
 ACCEPTANCE_ITEM_RE = re.compile(r"^- \[([ x])\] (.*)$")
 SECTION_RE = re.compile(r"^## (.+?)\n(.*?)(?=\n## |\Z)", re.S | re.M)
-KNOWN_HEADINGS = {"Description", "Acceptance criteria", "Log"}
+QUESTION_RE = re.compile(r"^([QA])(\d+): ")
+KNOWN_HEADINGS = {"Description", "Acceptance criteria", "Questions", "Log"}
 
 
 @dataclass
@@ -29,6 +30,12 @@ class Ticket:
     spec_plan_summary: str = ""
     parent: str = ""
     path: Path | None = None
+    questions: list[str] = field(default_factory=list)
+
+    @property
+    def open_questions(self) -> int:
+        marks = [m.groups() for m in map(QUESTION_RE.match, self.questions) if m]
+        return sum(1 for kind, n in marks if kind == "Q" and ("A", n) not in marks)
 
 
 def _sections(body: str) -> list[tuple[str, str]]:
@@ -83,6 +90,11 @@ def parse_ticket_file(path: Path) -> Ticket | None:
             spec_plan_summary=spec_plan_summary,
             parent=meta.get("parent", ""),
             path=path,
+            questions=[
+                line[2:]
+                for line in section_map.get("Questions", "").splitlines()
+                if line.startswith("- ")
+            ],
         )
     except (OSError, KeyError, ValueError):
         return None

@@ -45,6 +45,8 @@ class TicketCard(Static):
     def _text(self) -> Content:
         ticket = self.ticket
         mark = "✓ " if ticket.parent and ticket.status == "done" else ""
+        if ticket.open_questions:
+            mark = "? " + mark
         if not self.expanded:
             return Content(f"{mark}[{ticket.priority}] {ticket.title}")
         lines = [f"{mark}{ticket.id} [{ticket.priority}]", ticket.title]
@@ -127,6 +129,8 @@ class DetailPanel(Static):
             lines.append("")
             lines.append(f"{ticket.spec_plan_heading}:")
             lines.append(ticket.spec_plan_summary)
+        if ticket.questions:
+            lines += ["", "Questions:", *ticket.questions]
         lines.append("")
         lines.append(f"Deps: {', '.join(ticket.deps)}")
         lines.append("")

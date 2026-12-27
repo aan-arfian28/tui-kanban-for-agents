@@ -22,6 +22,8 @@ Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project
 | `check TKT-001 1 2 [--undo]` | Tick (or untick) acceptance criteria by number |
 | `done TKT-001 ["summary"] [-b "actor"] [--force]` | → done, appends summary; refused while criteria are unchecked |
 | `note TKT-001 "text" [-b "actor"]` | Append a progress note |
+| `ask TKT-001 "question" [-b "actor"]` | Record a question for the user; the ticket gets a `?` on the board |
+| `answer TKT-001 1 "text" [-b "actor"]` | Record the answer to question 1 |
 
 ## Workflow for an agent
 
@@ -30,6 +32,14 @@ Script: `python3 <skill-dir>/scripts/tickets.py <command>` (run from the project
 3. Work; `note` meaningful decisions or findings.
 4. Verify every acceptance criterion (run tests/commands) and `check` it off as you do, then `done`. Put what was changed and how it was verified in the summary.
 5. If stuck on something only the user can resolve, `block` with a specific reason and move to `next`.
+
+## Questions for the user
+
+Use `ask` when the user has to decide something and isn't there to answer
+right away, so the question isn't lost in the chat. If you can't continue
+without the answer, `block` the ticket too. When the user answers in
+chat, record it with `answer`, with `-b` naming the user. Before you
+continue a ticket, `show` it and look for new answers.
 
 ## Sub-tasks (`-P`/`--parent`)
 

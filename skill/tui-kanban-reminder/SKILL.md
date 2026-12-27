@@ -26,12 +26,12 @@ has already heard it once.
 
 When creating, starting, or otherwise working on a ticket whose file
 has no section between `## Acceptance criteria` and `## Log` yet (any
-heading other than those two and `## Description` counts as this
-section, however it's worded), check whether that ticket's work has an
+heading other than those two, `## Description`, and `## Questions` counts
+as this section, however it's worded), check whether that ticket's work has an
 associated plan or spec document: `docs/superpowers/plans/*.md`,
 `docs/superpowers/specs/*.md`, or any other `*plan*.md` / `*spec*.md`
 near the tickets. If one exists and is relevant, add the section to
-the ticket's file, between `## Acceptance criteria` and `## Log`.
+the ticket's file, right after `## Acceptance criteria`.
 `tickets-tui` reads this section and shows it in the ticket's detail
 panel, so it needs to live in the file, not just in chat.
 
@@ -51,8 +51,8 @@ prompter. Unlike this, `## Description`, `## Acceptance criteria`, and
 headings, not this skill's, and changing them is out of scope here.
 `tickets-tui` finds this section by its position, not by its heading
 text, so the heading is free to vary; just never reuse `Description`,
-`Acceptance criteria`, or `Log` as its heading, in any language, since
-those three are reserved.
+`Acceptance criteria`, `Questions`, or `Log` as its heading, since those
+four are reserved.
 
 Section format, Indonesian prompter:
 
@@ -102,7 +102,8 @@ Keep it short enough to read at a glance in the TUI's detail panel —
 a one-line spec source, a few bullets, one line on the plan.
 
 If the ticket already has a section there (any heading, any language,
-as long as it isn't `Description`, `Acceptance criteria`, or `Log`),
+as long as it isn't `Description`, `Acceptance criteria`, `Questions`,
+or `Log`),
 or no relevant plan/spec file exists for its work, do nothing — don't
 add a second one, don't add an empty section, and don't mention that
 one is missing.
