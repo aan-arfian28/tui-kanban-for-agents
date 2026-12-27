@@ -2,7 +2,8 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Label, Static
 
-from tickets_tui.parser import STATUSES, Ticket, find_tickets_dir, load_board
+from tickets_tui.parser import STATUSES, Ticket, find_tickets_dir, index_by_id, load_board
+from tickets_tui.validate import find_mismatches, write_mismatch_alert
 from tickets_tui.widgets import DetailPanel, TicketCard, TicketSelected
 
 COLUMN_IDS = {status: f"col-{status}" for status in STATUSES}
@@ -26,6 +27,10 @@ class TicketsTuiApp(App):
     .card:focus {
         border: round $accent;
         background: $accent 30%;
+    }
+
+    .card.child {
+        margin-left: 2;
     }
 
     .placeholder {
@@ -68,6 +73,10 @@ class TicketsTuiApp(App):
     async def poll_and_refresh(self) -> None:
         tickets_dir = find_tickets_dir()
         board = load_board(tickets_dir)
+
+        for ticket, parent_status in find_mismatches(board):
+            write_mismatch_alert(ticket, parent_status)
+
         if board == self._board:
             return
         self._board = board
@@ -88,6 +97,7 @@ class TicketsTuiApp(App):
                         break
 
     async def render_board(self, board: dict[str, list[Ticket]], empty_message: str = "(empty)") -> None:
+        by_id = index_by_id(board)
         for status in STATUSES:
             column = self.query_one(f"#{COLUMN_IDS[status]}")
             await column.remove_children()
@@ -97,9 +107,32 @@ class TicketsTuiApp(App):
             )
             if not tickets:
                 await column.mount(Static(empty_message, classes="placeholder"))
-            else:
-                for ticket in tickets:
-                    await column.mount(TicketCard(ticket))
+                continue
+
+            ids_here = {t.id for t in tickets}
+            nested_child_ids = set()
+            for ticket in tickets:
+                parent = by_id.get(ticket.parent) if ticket.parent else None
+                parent_is_top_level_here = (
+                    parent is not None
+                    and parent.id in ids_here
+                    and not (parent.parent and parent.parent in ids_here)
+                )
+                if parent_is_top_level_here:
+                    nested_child_ids.add(ticket.id)
+
+            for ticket in tickets:
+                if ticket.id in nested_child_ids:
+                    continue
+                children_here = [t for t in tickets if t.id in nested_child_ids and t.parent == ticket.id]
+                rollup = (
+                    f"({sum(1 for c in children_here if c.status == 'done')}/{len(children_here)} done)"
+                    if children_here
+                    else ""
+                )
+                await column.mount(TicketCard(ticket, rollup=rollup))
+                for child in children_here:
+                    await column.mount(TicketCard(child, indent=True))
 
 
 def main() -> None:

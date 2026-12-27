@@ -13,11 +13,16 @@ class TicketSelected(Message):
 class TicketCard(Static):
     can_focus = True
 
-    def __init__(self, ticket: Ticket) -> None:
+    def __init__(self, ticket: Ticket, indent: bool = False, rollup: str = "") -> None:
         self.ticket = ticket
+        lines = [f"{ticket.id} [{ticket.priority}]", ticket.title]
+        if ticket.parent:
+            lines.append(f"↓ {ticket.parent}")
+        if rollup:
+            lines.append(rollup)
         super().__init__(
-            f"{ticket.id} [{ticket.priority}]\n{ticket.title}",
-            classes="card",
+            "\n".join(lines),
+            classes="card child" if indent else "card",
             markup=False,
         )
 

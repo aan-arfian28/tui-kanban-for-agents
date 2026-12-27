@@ -2,9 +2,11 @@
 
 Two small pieces that go together for watching AI-agent ticket boards:
 
-- **`tickets-tui`** — a read-only, realtime kanban TUI for `.tickets/`
-  boards (the file-based ticket format used by Claude Code's `tickets`
-  skill, among others).
+- **`tickets-tui`** — a realtime kanban TUI for `.tickets/` boards (the
+  file-based ticket format used by Claude Code's `tickets` skill,
+  among others). Mostly read-only — the one exception is appending an
+  `INVALID:` alert line to a ticket's own `## Log` when it's out of
+  sync with its parent (see [Parent/child tickets](#parentchild-tickets) below).
 - **`tui-kanban-reminder`** — a companion Claude Code skill that reminds
   the user, once per session, that they can watch the board live with
   `tickets-tui`, and that writes a short spec/plan summary into a
@@ -89,9 +91,6 @@ The detail panel at the bottom scrolls independently (mouse wheel or
 arrow keys, once it has focus) when a ticket's content is taller than
 the panel.
 
-`tickets-tui` is **read-only**: it never creates, edits, or deletes
-anything under `.tickets/`.
-
 ### Ticket file format it reads
 
 Each ticket is a markdown file `.tickets/TKT-NNN-slug.md`:
@@ -139,6 +138,32 @@ root works with `tickets-tui`.
 Log lines are free text, shown verbatim — a `— by <actor>` suffix (as
 written by the `tickets` skill's `-b` flag, for example) just reads as
 part of the line; `tickets-tui` doesn't parse or require it.
+
+### Parent/child tickets
+
+A ticket can declare `parent: TKT-001` in its frontmatter (the
+`tickets` skill's `new` command sets this with `-P TKT-001`, and starts
+the new ticket at the parent's current status). The rule: a child's
+status must always equal its parent's. When that holds, `tickets-tui`
+shows the hierarchy clearly:
+
+- The child card is indented directly under its parent card, in
+  whichever status column they both currently sit in.
+- The parent card shows a `(x/y done)` rollup of its direct children.
+- Every child card shows a `↓ TKT-001`-style badge back to its parent,
+  whether or not it ends up indented (a parent and child that have
+  drifted into different status columns — see next — still each show
+  up, just not nested together).
+
+If a child's status ever stops matching its parent's (someone updated
+one side and not the other), `tickets-tui` is no longer purely
+read-only: on its next refresh it appends an `INVALID: status '...'
+differs from parent TKT-001 ('...') — by tickets-tui` line to the
+mismatched child's own `## Log`, so whoever (or whatever agent) reads
+that ticket next sees the mistake. This is idempotent — it won't
+duplicate the alert on every poll, only when the mismatch is new or has
+changed — and it's the only thing `tickets-tui` ever writes; it still
+never touches frontmatter, deletes anything, or edits any other file.
 
 ## tui-kanban-reminder (skill)
 

@@ -25,6 +25,8 @@ class Ticket:
     log: list[str]
     spec_plan_heading: str = ""
     spec_plan_summary: str = ""
+    parent: str = ""
+    path: Path | None = None
 
 
 def _sections(body: str) -> list[tuple[str, str]]:
@@ -77,9 +79,15 @@ def parse_ticket_file(path: Path) -> Ticket | None:
             log=log,
             spec_plan_heading=spec_plan_heading,
             spec_plan_summary=spec_plan_summary,
+            parent=meta.get("parent", ""),
+            path=path,
         )
     except (OSError, KeyError, ValueError):
         return None
+
+
+def index_by_id(board: dict[str, list["Ticket"]]) -> dict[str, "Ticket"]:
+    return {t.id: t for status in STATUSES for t in board[status]}
 
 
 def find_tickets_dir(cwd: Path | None = None) -> Path | None:
